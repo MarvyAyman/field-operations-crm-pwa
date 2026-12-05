@@ -1,0 +1,15 @@
+import { OUTCOMES, TONE } from '../outcomes.js';
+
+// The four counters of the daily report (+ the number of families reached)
+export default function SummaryCards({ counts }) {
+  return (
+    <div className="grid grid-cols-4 gap-4">
+      {OUTCOMES.map((o) => (
+        <div key={o.key} className={`rounded-2xl border p-5 ${TONE[o.tone].card}`}>
+          <p className="text-4xl font-extrabold">{counts[o.key]}</p>
+          <p className="mt-1 font-bold">{o.short}</p>
+        </div>
+      ))}
+    </div>
+  );
+}

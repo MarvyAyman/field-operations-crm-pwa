@@ -193,3 +193,37 @@ class FamilyInternalNote(models.Model):
     class Meta:
         managed = False
         db_table = 'family_internal_notes'
+
+class CallLog(models.Model):
+    """One phone call made by a call-center member to a family (the daily report is built from these rows)."""
+    id = models.UUIDField(primary_key=True)
+    church_id = models.UUIDField(blank=True, null=True)
+    family_id = models.UUIDField(blank=True, null=True)
+    outcome = models.TextField()  # updated / callback / busy / no_answer
+    note = models.TextField(blank=True, null=True)
+    callback_on = models.DateField(blank=True, null=True)  # when to call again (outcome = callback)
+    created_by = models.UUIDField(blank=True, null=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'call_logs'
+        
+class PersonEvent(models.Model):
+    """A church-life event of one person: confession, communion ... (visits stay in `visits`, they belong to a family)."""
+    id = models.UUIDField(primary_key=True)
+    church_id = models.UUIDField(blank=True, null=True)
+    person_id = models.UUIDField(blank=True, null=True)
+    kind = models.TextField(default='confession')      # confession / communion
+    event_on = models.DateField(blank=True, null=True)
+    confessor_id = models.UUIDField(blank=True, null=True)  # the priest (lookup value) who heard it
+    notes = models.TextField(blank=True, null=True)
+    created_by = models.UUIDField(blank=True, null=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
+    updated_by = models.UUIDField(blank=True, null=True)
+    deleted_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'person_events'

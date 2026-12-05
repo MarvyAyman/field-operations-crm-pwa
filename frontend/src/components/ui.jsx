@@ -25,7 +25,7 @@ export function Breadcrumbs({ crumbs }) {
   );
 }
 
-export function PageHeader({ title, subtitle, back, backState, crumbs }) {
+export function PageHeader({ title, subtitle, back, backState, crumbs, action }) {
   return (
     <header className="bg-navy text-white p-4 rounded-b-2xl shadow-md">
       <div className="flex items-center">
@@ -40,7 +40,7 @@ export function PageHeader({ title, subtitle, back, backState, crumbs }) {
           <h1 className="text-xl font-bold">{title}</h1>
           {subtitle && <p className="text-sm text-white/80 mt-1">{subtitle}</p>}
         </div>
-        <span className="w-10" />
+        {action || <span className="w-10" />}
       </div>
       {crumbs && crumbs.length > 1 && <Breadcrumbs crumbs={crumbs} />}
     </header>

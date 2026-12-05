@@ -21,3 +21,21 @@ class IsServantOrAdmin(BasePermission):
     def has_permission(self, request, view):
         member = get_active_member(request.user)
         return bool(member and member.role in ('admin', 'servant'))
+
+
+# every role that works inside the service (the call center reads and updates families, it does not visit)
+STAFF_ROLES = ('admin', 'servant', 'caller')
+
+
+class IsStaffMember(BasePermission):
+    """Admins, servants and call-center members can access."""
+    def has_permission(self, request, view):
+        member = get_active_member(request.user)
+        return bool(member and member.role in STAFF_ROLES)
+
+
+class IsCaller(BasePermission):
+    """Call-center members (and admins, who can see everything) can access."""
+    def has_permission(self, request, view):
+        member = get_active_member(request.user)
+        return bool(member and member.role in ('admin', 'caller'))

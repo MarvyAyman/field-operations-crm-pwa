@@ -97,10 +97,10 @@ export default function FollowUp() {
       <header className="bg-navy text-white p-4 pb-5 rounded-b-2xl shadow-md border-b-4 border-gold">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <h1 className="min-w-0 text-2xl font-bold">تتبع الزيارات</h1>
-          {/* <span className="flex shrink-0 items-center gap-2 rounded-full border border-white/30 px-3 py-1.5 text-xs">
+          <span className="flex shrink-0 items-center gap-2 rounded-full border border-white/30 px-3 py-1.5 text-xs">
             <span className={`h-2 w-2 rounded-full ${syncError ? 'bg-red-400' : syncing ? 'bg-amber-300' : 'bg-green-400'}`} />
             {syncError ? 'غير متزامن' : syncing ? 'جارٍ المزامنة' : 'متزامن'}
-          </span> */}
+          </span>
         </div>
         <p className="mt-2 text-sm text-white/80">اختر يومًا لعرض الزيارات</p>
       </header>

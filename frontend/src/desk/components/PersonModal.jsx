@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { X, Save } from 'lucide-react';
+import { useAuth } from '../../auth.jsx';
+import { updateRow } from '../../db';
+import { diffPatch, personFieldsFromForm, personFormDefault } from '../../data.js';
+import { ErrorText } from '../../components/ui.jsx';
+import PersonFields from '../../components/PersonFields.jsx';
+
+// Edit one family member in a dialog (same fields and saving rules as the mobile person form)
+export default function PersonModal({ person, family, lookups, onClose }) {
+  const { runSync } = useAuth();
+  const [edits, setEdits] = useState({});
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const get = (key) => (key in edits ? edits[key] : personFormDefault(person, key));
+  const set = (key) => (e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const save = async (e) => {
+    e.preventDefault();
+    const fields = { full_name: get('full_name').trim(), ...personFieldsFromForm(get, person.extra) };
+    if (!fields.full_name) return setError('اكتبي اسم الفرد');
+    setSaving(true);
+    try {
+      await updateRow('people', person.id, diffPatch(person, fields));
+      // the head of the family: his name is the family's name
+      const relLabel = lookups.find((l) => l.id === fields.relation_id)?.label;
+      const isHead = relLabel === 'رب الأسرة' || String(person.person_no).trim() === '1';
+      if (isHead && family.family_name !== fields.full_name) await updateRow('families', family.id, { family_name: fields.full_name });
+      runSync();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      setError('تعذّر الحفظ. حاولي مرة أخرى.');
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6" role="dialog" aria-modal="true">
+      <form onSubmit={save} noValidate className="bg-cream rounded-2xl shadow-xl w-full max-w-xl max-h-full flex flex-col">
+        <header className="flex items-center justify-between p-4 border-b bg-white rounded-t-2xl">
+          <h2 className="text-xl font-extrabold text-navy">تعديل بيانات {person.full_name}</h2>
+          <button type="button" onClick={onClose} aria-label="إغلاق" className="p-2"><X className="w-5 h-5" /></button>
+        </header>
+        <div className="p-4 space-y-4 overflow-y-auto">
+          <PersonFields get={get} set={set} lookups={lookups} showRelation showContact />
+          <ErrorText>{error}</ErrorText>
+        </div>
+        <footer className="p-4 border-t bg-white rounded-b-2xl">
+          <button type="submit" disabled={saving} className="w-full bg-maroon text-white text-lg font-bold p-3 rounded-xl flex items-center justify-center gap-2 disabled:opacity-60">
+            <Save className="w-5 h-5" /> حفظ
+          </button>
+        </footer>
+      </form>
+    </div>
+  );
+}

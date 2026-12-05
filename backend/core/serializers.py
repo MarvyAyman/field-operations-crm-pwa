@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import (
     Area, Street, Building, Family, Person,
-    FamilyPhone, Visit, LookupValue, FamilyInternalNote, Member
+    FamilyPhone, Visit, LookupValue, FamilyInternalNote, Member, PersonEvent
 )
 
 
@@ -127,3 +127,17 @@ class FamilyInternalNoteSerializer(serializers.ModelSerializer):
     class Meta:
         model = FamilyInternalNote
         fields = '__all__'
+
+
+class PersonEventSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)  # created on the device
+
+    class Meta:
+        model = PersonEvent
+        fields = '__all__'
+        read_only_fields = ['created_by']  # set by the server from the logged-in member
+
+    def validate_kind(self, value):
+        if value not in ('confession', 'communion'):
+            raise serializers.ValidationError('نوع غير معروف')
+        return value

@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from . import views
+from . import views, calls
 
 router = DefaultRouter()
 router.register(r'areas', views.AreaViewSet, basename='areas')
@@ -11,6 +11,7 @@ router.register(r'people', views.PersonViewSet, basename='people')
 router.register(r'family-phones', views.FamilyPhoneViewSet, basename='family-phones')
 router.register(r'family-internal-notes', views.FamilyInternalNoteViewSet, basename='family-internal-notes')
 router.register(r'visits', views.VisitViewSet, basename='visits')
+router.register(r'call-logs', calls.CallLogViewSet, basename='call-logs')
 router.register(r'lookups', views.LookupValueViewSet, basename='lookups')
 
 urlpatterns = [
@@ -21,6 +22,7 @@ urlpatterns = [
 
     # Data
     path('sync/', views.sync_data, name='sync_data'),
+    path('call-report/', calls.call_report, name='call_report'),
     path('dashboard/', views.admin_dashboard, name='admin_dashboard'),
 
     # Router

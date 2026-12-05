@@ -18,6 +18,7 @@ import VisitForm from './pages/VisitForm';
 import Dashboard from './pages/Dashboard';
 import FollowUp from './pages/FollowUp';
 import MyChildren from './pages/MyChildren';
+import DeskApp from './desk/DeskApp.jsx';
 
 // حماية الصفحات التي تتطلب تسجيل دخول
 // (المستخدم يُقرأ من الجهاز، فيعمل بدون إنترنت)
@@ -41,40 +42,51 @@ function OfflineBanner() {
 
 const protect = (element) => <ProtectedRoute>{element}</ProtectedRoute>;
 
+// The call-center role has its own desktop pages; everyone else uses the mobile app.
+function Shell() {
+  const { user } = useAuth();
+  if (user?.role === 'caller') return protect(<DeskApp />);
+  return (
+    <>
+      <GlobalSearch />
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/" element={protect(<Home />)} />
+
+        <Route path="/dashboard" element={protect(<Dashboard />)} />
+        <Route path="/follow-up" element={protect(<FollowUp />)} />
+        <Route path="/my-children" element={protect(<MyChildren />)} />
+
+        <Route path="/area/:areaId" element={protect(<Area />)} />
+        <Route path="/street/:streetId" element={protect(<Street />)} />
+
+        <Route path="/building/add" element={protect(<BuildingForm />)} />
+        <Route path="/building/:buildingId" element={protect(<Building />)} />
+        <Route path="/building/:buildingId/edit" element={protect(<BuildingForm />)} />
+
+        <Route path="/family/add" element={protect(<AddFamily />)} />
+        <Route path="/family/:familyId" element={protect(<Family />)} />
+        <Route path="/family/:familyId/edit" element={protect(<AddFamily />)} />
+        <Route path="/family/:familyId/person/add" element={protect(<PersonForm />)} />
+        <Route path="/family/:familyId/visit/add" element={protect(<VisitForm />)} />
+
+        <Route path="/person/:personId/edit" element={protect(<PersonForm />)} />
+        <Route path="/visit/:visitId/edit" element={protect(<VisitForm />)} />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <BottomNav />
+    </>
+  );
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <OfflineBanner />
         <UpdatePrompt />
-        <GlobalSearch />
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/" element={protect(<Home />)} />
-
-          <Route path="/dashboard" element={protect(<Dashboard />)} />
-          <Route path="/follow-up" element={protect(<FollowUp />)} />
-          <Route path="/my-children" element={protect(<MyChildren />)} />
-
-          <Route path="/area/:areaId" element={protect(<Area />)} />
-          <Route path="/street/:streetId" element={protect(<Street />)} />
-
-          <Route path="/building/add" element={protect(<BuildingForm />)} />
-          <Route path="/building/:buildingId" element={protect(<Building />)} />
-          <Route path="/building/:buildingId/edit" element={protect(<BuildingForm />)} />
-
-          <Route path="/family/add" element={protect(<AddFamily />)} />
-          <Route path="/family/:familyId" element={protect(<Family />)} />
-          <Route path="/family/:familyId/edit" element={protect(<AddFamily />)} />
-          <Route path="/family/:familyId/person/add" element={protect(<PersonForm />)} />
-          <Route path="/family/:familyId/visit/add" element={protect(<VisitForm />)} />
-
-          <Route path="/person/:personId/edit" element={protect(<PersonForm />)} />
-          <Route path="/visit/:visitId/edit" element={protect(<VisitForm />)} />
-
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        <BottomNav />
+        <Shell />
       </BrowserRouter>
     </AuthProvider>
   );

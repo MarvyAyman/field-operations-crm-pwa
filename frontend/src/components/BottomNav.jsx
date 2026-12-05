@@ -4,7 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { openGlobalSearch } from '../searchIndex.js';
 
 // pages that show the bar (forms hide it: they have their own save button and the keyboard)
-const SHOWN = ['/', '/area/:id', '/street/:id', '/building/:id', '/family/:id', '/dashboard', '/follow-up', '/my-children'];
+const SHOWN = ['/', '/area/:id', '/street/:id', '/building/:id', '/family/:id', '/dashboard', '/follow-up', '/my-children', '/my-children/:personId'];
 const HOME_GROUP = ['/', '/dashboard', '/area/:id', '/street/:id', '/building/:id', '/family/:id'];
 const is = (patterns, path) => patterns.some((p) => matchPath({ path: p, end: true }, path));
 
@@ -58,7 +58,7 @@ export default function BottomNav() {
         <span>بحث</span>
       </button>
       <Item to="/follow-up" icon={ClipboardCheck} label="زياراتي" active={pathname === '/follow-up'} />
-      <Item to="/my-children" icon={Users} label="أولادي في الاعتراف" active={pathname === '/my-children'} />
+      <Item to="/my-children" icon={Users} label="الاعتراف" active={pathname.startsWith('/my-children')} />
       </div>
     </nav>
   );

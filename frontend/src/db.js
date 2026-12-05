@@ -11,6 +11,7 @@ export const TABLES = [
   'family_phones',
   'family_internal_notes',
   'visits',
+  'person_events',   // confessions / communions (kind column)
 ];
 
 // Strictly increasing timestamps, so changes made in the same millisecond keep their
@@ -29,8 +30,8 @@ let dbPromise = null;
 
 export function getDB() {
   if (!dbPromise) {
-    // v4 adds family_internal_notes. Existing stores (and the outbox) are kept as they are.
-    dbPromise = openDB('visitation-db', 4, {
+    // v5 adds person_events (v4 added family_internal_notes). Existing stores (and the outbox) are kept as they are.
+    dbPromise = openDB('visitation-db', 5, {
       upgrade(db) {
         for (const table of TABLES) {
           if (!db.objectStoreNames.contains(table)) {

@@ -16,7 +16,7 @@ export function syncNow() {
 
   pulling = (async () => {
     const since = await getMeta('last_sync');
-    const res = await API.get('/sync/', { params: since ? { since } : {} });
+    const res = await API.get('/sync/', { params: since ? { since } : {}, timeout: since ? 30000 : 120000 }); // the first download is big
 
     // the user may have logged out while the request was in flight
     if (!getToken()) return null;
@@ -41,6 +41,7 @@ const ENDPOINTS = {
   family_phones: '/family-phones/',
   family_internal_notes: '/family-internal-notes/',
   visits: '/visits/',
+  person_events: '/person-events/',
 };
 
 function errorMessage(err) {

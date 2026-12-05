@@ -8,13 +8,16 @@ import { ListLink } from '../components/ui.jsx';
 import { openGlobalSearch } from '../searchIndex.js';
 import PriestAvatar from '../components/PriestAvatar.jsx';
 import AccountSheet from '../components/AccountSheet.jsx';
-import BottomSheet from '../components/BottomSheet.jsx';
+import NotificationsSheet from '../components/NotificationsSheet.jsx';
+import { useCallNotifications } from '../notifications.js';
 
 export default function Home() {
-  const { logout, runSync, syncing, syncError } = useAuth();
+  const { user, logout, runSync, syncing, syncError } = useAuth();
   const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families']);
   const counts = useOutboxCounts();
   const [sheet, setSheet] = useState(null); // 'account' | 'notifications' | null
+  const isAdmin = user?.role === 'admin';
+  const notifications = useCallNotifications(isAdmin);
 
   // families per area  (family -> building -> street -> area)
   const areas = useMemo(() => {
@@ -69,6 +72,7 @@ export default function Home() {
           aria-label="الإشعارات"
         >
           <Bell className="w-5 h-5" />
+          {notifications.unseen > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-red-500 ring-2 ring-navy" aria-label={`${notifications.unseen} جديد`} />}
         </button>
 
         <div className="mb-2">
@@ -176,15 +180,7 @@ export default function Home() {
         )}
       </div>
       {sheet === 'account' && <AccountSheet onClose={() => setSheet(null)} onLogout={handleLogout} />}
-      {sheet === 'notifications' && (
-        <BottomSheet title="الإشعارات" onClose={() => setSheet(null)}>
-          <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gold/20 text-maroon"><Bell className="w-7 h-7" /></span>
-            <p className="font-bold text-navy">قيد التطوير</p>
-            <p className="text-sm text-gray-500">هنا هتوصلك إشعارات الخدمة قريبًا.</p>
-          </div>
-        </BottomSheet>
-      )}
+      {sheet === 'notifications' && <NotificationsSheet onClose={() => setSheet(null)} isAdmin={isAdmin} notifications={notifications} />}
     </div>
   );
 }

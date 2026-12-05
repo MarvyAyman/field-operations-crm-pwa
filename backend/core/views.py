@@ -25,7 +25,7 @@ from .serializers import (
     FamilySerializer, PersonSerializer, FamilyPhoneSerializer, FamilyInternalNoteSerializer,
     VisitSerializer, LookupValueSerializer
 )
-from .permissions import IsAdminRole, IsServantOrAdmin, get_active_member
+from .permissions import IsAdminRole, IsServantOrAdmin, IsStaffMember, get_active_member
 
 
 def _user_payload(user, member):
@@ -278,7 +278,7 @@ class BuildingViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
 class FamilyViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
     queryset = Family.objects.filter(deleted_at__isnull=True)
     serializer_class = FamilySerializer
-    permission_classes = [IsServantOrAdmin]
+    permission_classes = [IsStaffMember]
     parent_fields = {'building_id': Building}
 
     @action(detail=False, methods=['get'], url_path='by-building/(?P<building_id>[^/.]+)')
@@ -290,7 +290,7 @@ class FamilyViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
 class PersonViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
     queryset = Person.objects.filter(deleted_at__isnull=True)
     serializer_class = PersonSerializer
-    permission_classes = [IsServantOrAdmin]
+    permission_classes = [IsStaffMember]
     parent_fields = {'family_id': Family}
 
     @action(detail=False, methods=['get'], url_path='by-family/(?P<family_id>[^/.]+)')
@@ -303,7 +303,7 @@ class FamilyPhoneViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
     """"Other mobile" numbers of a family."""
     queryset = FamilyPhone.objects.filter(deleted_at__isnull=True)
     serializer_class = FamilyPhoneSerializer
-    permission_classes = [IsServantOrAdmin]
+    permission_classes = [IsStaffMember]
     parent_fields = {'family_id': Family}
 
 
@@ -315,7 +315,7 @@ class FamilyInternalNoteViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
     """
     queryset = FamilyInternalNote.objects.all()
     serializer_class = FamilyInternalNoteSerializer
-    permission_classes = [IsServantOrAdmin]
+    permission_classes = [IsStaffMember]
     parent_fields = {'family_id': Family}
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
 
@@ -388,7 +388,7 @@ SYNC_TABLES = [
 
 
 @api_view(['GET'])
-@permission_classes([IsServantOrAdmin])
+@permission_classes([IsStaffMember])
 def sync_data(request):
     """
     Pull sync for the offline database on the device.

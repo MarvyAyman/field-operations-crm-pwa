@@ -5,7 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { createRow, updateRow, deleteRow } from '../db';
 import { useTables, newId, inputClass, diffPatch, lookupsFor, LOOKUP, today } from '../data.js';
 import { useBestPosition } from '../useBestPosition.js';
-import { mapsLink, isAutoMapsLink, shouldSavePosition } from '../location.js';
+import { hasLocation, mapsLink, isAutoMapsLink, shouldSavePosition } from '../location.js';
 import { PageHeader, Field, ErrorText, Loading, NotFound } from '../components/ui.jsx';
 
 // Record a visit (/family/:familyId/visit/add)  or  edit one (/visit/:visitId/edit)
@@ -118,16 +118,25 @@ export default function VisitForm() {
           <textarea rows={4} value={get('notes')} onChange={set('notes')} className={inputClass} />
         </Field>
 
-        {/* the position is found silently in the background; a note shows only when it can't work (nothing to wait for) */}
-        {!editing && onSite && building && (info.phase === 'denied' || info.phase === 'unavailable') && (
-          <p role="status" className="flex items-start gap-2 rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-            <span>
-              {info.phase === 'denied'
-                ? 'الموقع غير مفعّل في المتصفح، فلن يُسجَّل موقع العمارة. الزيارة ستُحفظ عادي.'
-                : 'تعذّر تحديد الموقع الآن. الزيارة ستُحفظ عادي.'}
-            </span>
-          </p>
+        {/* building location: found once, on the first visit to a building that has none yet */}
+        {!editing && onSite && building && !hasLocation(building) && (
+          info.phase === 'denied' || info.phase === 'unavailable' ? (
+            <p role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                <b>موقع هذه العمارة لم يُسجَّل بعد.</b>{' '}
+                {info.phase === 'denied'
+                  ? 'فعّل الموقع (GPS) واسمح للتطبيق باستخدامه، وسيُسجَّل موقع العمارة مرة واحدة فقط مع هذه الزيارة، ولن تحتاج لذلك مع باقي أسر نفس العمارة.'
+                  : 'تعذّر تحديد الموقع الآن. تأكد من تشغيل الموقع (GPS) ثم افتح الصفحة من جديد.'}{' '}
+                الزيارة ستُحفظ عادي في كل الأحوال.
+              </span>
+            </p>
+          ) : (
+            <p role="status" className="flex items-start gap-2 rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+              <span>سيُسجَّل موقع هذه العمارة تلقائيًا مع هذه الزيارة، مرة واحدة فقط.</span>
+            </p>
+          )
         )}
 
         <ErrorText>{error}</ErrorText>

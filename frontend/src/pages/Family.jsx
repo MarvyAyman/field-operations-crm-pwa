@@ -17,15 +17,6 @@ function daysSince(dateIso) {
   const t = new Date();
   return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(y, m - 1, d)) / 86400000);
 }
-function ago(days) {
-  if (days <= 0) return 'اليوم';
-  if (days === 1) return 'أمس';
-  if (days < 7) return `منذ ${arNum(days)} أيام`;
-  if (days < 30) { const w = Math.floor(days / 7); return w === 1 ? 'منذ أسبوع' : w === 2 ? 'منذ أسبوعين' : `منذ ${arNum(w)} أسابيع`; }
-  if (days < 365) { const mo = Math.floor(days / 30); return mo === 1 ? 'منذ شهر' : mo === 2 ? 'منذ شهرين' : `منذ ${arNum(mo)} شهور`; }
-  const yr = Math.floor(days / 365); return yr === 1 ? 'منذ سنة' : yr === 2 ? 'منذ سنتين' : `منذ ${arNum(yr)} سنين`;
-}
-
 function Section({ title, action, children }) {
   return (
     <section className="space-y-2">
@@ -208,12 +199,12 @@ export default function Family() {
           </button>
         </div>
         {(() => {
-          const hasInfo = labelOf(family.contract_type_id) || family.membership_no || building?.notes || family.notes || internalNote;          if (!hasInfo && !editMode) return null;
+          const hasInfo = labelOf(family.contract_type_id) || family.membership_no || building?.notes || family.notes || internalNote;
+          if (!hasInfo && !editMode) return null;
           const content = (
             <>
               {labelOf(family.contract_type_id) && <p className="text-sm text-gray-600">نوع العقد: {labelOf(family.contract_type_id)}</p>}
               {family.membership_no && <p className="text-sm text-gray-600">رقم العضوية: {family.membership_no}</p>}
-              {/* {family.last_visit_on && <p className="text-sm text-gray-600">تاريخ آخر زيارة: {family.last_visit_on}</p>} */}
               {building?.notes && <p className="text-sm text-gray-600">عن العمارة: {building.notes}</p>}
               {family.notes && <p className="text-gray-700 whitespace-pre-line">{family.notes}</p>}
               {internalNote && (
@@ -229,9 +220,9 @@ export default function Family() {
               <Link to={`/family/${familyId}/edit`} state={editState} className="flex items-center gap-3 bg-white rounded-xl p-4 shadow-sm border-2 border-gold">
                 <div className="flex-1 min-w-0 space-y-2">
                   {hasInfo && content}
-<p className={`font-bold text-maroon ${hasInfo ? 'text-xs border-t border-gray-100 pt-2' : 'text-sm'}`}>
-  اضغط هنا لتعديل بيانات الأسرة والموقع
-</p>
+                  <p className={`font-bold text-maroon ${hasInfo ? 'text-xs border-t border-gray-100 pt-2' : 'text-sm'}`}>
+                    اضغط هنا لتعديل بيانات الأسرة والموقع
+                  </p>
                 </div>
                 <Pencil className="w-5 h-5 text-maroon shrink-0" />
               </Link>
@@ -317,7 +308,7 @@ export default function Family() {
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-sm shadow-sm">
                   <span className="text-gray-600">{arNum(visits.length)} {visits.length === 1 ? 'زيارة' : 'زيارات'}</span>
                   {lastDays !== null && (
-                    <span data-last-visit className={`font-bold ${lastDays > 60 ? 'text-amber-600' : 'text-navy'}`}>آخر زيارة {ago(lastDays)}</span>
+                    <span data-last-visit className={`font-bold ${lastDays > 60 ? 'text-amber-600' : 'text-navy'}`}>آخر زيارة {visits[0].visited_on}</span>
                   )}
                 </div>
                 {withNotes.length > 0 && (
@@ -356,7 +347,8 @@ export default function Family() {
                   const main = long
                     ? <button type="button" aria-expanded={open} onClick={() => toggle(v.id)} className="block w-full text-right min-w-0 flex-1">{body}</button>
                     : <div className="min-w-0 flex-1">{body}</div>;
-                  if (!editMode) return <div key={v.id} className="flex bg-white rounded-xl px-3 py-2.5 shadow-sm">{main}</div>;
+                  const mine = !!v._pending || (!!user?.id && v.created_by === user.id);
+                  if (!editMode || !mine) return <div key={v.id} className="flex bg-white rounded-xl px-3 py-2.5 shadow-sm">{main}</div>;
                   return (
                     <div key={v.id} className="flex items-center gap-2 bg-white rounded-xl p-3 shadow-sm border-2 border-gold">
                       {main}
