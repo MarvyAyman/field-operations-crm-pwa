@@ -4,6 +4,8 @@ from django.db import models
 class Church(models.Model):
     id = models.UUIDField(primary_key=True)
     name = models.TextField(blank=True, null=True)
+    app_name = models.TextField(blank=True, null=True)   # the app name shown to this church's members
+    logo_url = models.TextField(blank=True, null=True)   # public https link of the church logo
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
 
@@ -208,7 +210,8 @@ class CallLog(models.Model):
     class Meta:
         managed = False
         db_table = 'call_logs'
-        
+
+
 class PersonEvent(models.Model):
     """A church-life event of one person: confession, communion ... (visits stay in `visits`, they belong to a family)."""
     id = models.UUIDField(primary_key=True)

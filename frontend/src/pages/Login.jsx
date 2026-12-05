@@ -2,6 +2,7 @@ import { Navigate } from 'react-router-dom';
 import { useState } from 'react';
 import { WifiOff, RefreshCw } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
+import { rememberedBrand, logoFallback } from '../branding.js';
 import { useOnline } from '../online.js';
 import { supabase } from '../supabase';
 
@@ -14,6 +15,7 @@ function errorFromUrl() {
 
 export default function Login() {
   const { user, signingIn, loginError } = useAuth();
+  const brand = rememberedBrand();
   const online = useOnline();
   const [error, setError] = useState(() => (errorFromUrl() ? 'لم يكتمل تسجيل الدخول. حاول مرة أخرى.' : ''));
   const [starting, setStarting] = useState(false);
@@ -44,13 +46,14 @@ export default function Login() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-cream">
       <img
-        src="/church-visitation-logo.svg"
-        alt="Church visitation"
+        src={brand.logo}
+        onError={logoFallback}
+        alt={brand.name}
         width={96}
         height={96}
         className="mb-6 object-contain"
       />
-      <h1 className="text-3xl font-bold text-navy mb-2">الافتقاد الميداني</h1>
+      <h1 className="text-3xl font-bold text-navy mb-2">{brand.name}</h1>
       <p className="text-gray-600 mb-8">خدمة الأسر</p>
 
       <div id="logged-out-ui" className="w-full max-w-sm flex justify-center">
@@ -71,14 +74,8 @@ export default function Login() {
             type="button"
             onClick={handleGoogle}
             disabled={busy}
-            className="flex items-center justify-center gap-3 w-full p-3 bg-white border border-gray-300 rounded-full hover:bg-gray-50 transition shadow-sm"
->
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="24" height="24">
-  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-  <path fill="#4285F4" d="M46.5 24c0-1.55-.15-3.24-.47-4.77H24v9.03h12.75c-.55 2.87-2.16 5.32-4.59 6.95l7.14 5.53C43.46 36.55 46.5 30.95 46.5 24z"/>
-  <path fill="#FBBC05" d="M10.54 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.98-6.19z"/>
-  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.14-5.53c-2.11 1.41-4.8 2.34-8.75 2.34-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-</svg>
+            className="w-full bg-white text-navy font-bold text-lg py-3 px-6 rounded-full border border-gray-300 shadow-sm disabled:opacity-60"
+          >
             الدخول بحساب Google
           </button>
         )}

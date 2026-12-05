@@ -17,25 +17,32 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from .models import (
-    Area, Street, Building, Family, Person,
-    FamilyPhone, FamilyInternalNote, Visit, LookupValue, Member
+    Area, Street, Building, Family, Person, PersonEvent,
+    FamilyPhone, FamilyInternalNote, Visit, LookupValue, Member, Church,
 )
 from .serializers import (
     AreaSerializer, StreetSerializer, BuildingSerializer,
     FamilySerializer, PersonSerializer, FamilyPhoneSerializer, FamilyInternalNoteSerializer,
-    VisitSerializer, LookupValueSerializer
+    VisitSerializer, LookupValueSerializer, PersonEventSerializer
 )
 from .permissions import IsAdminRole, IsServantOrAdmin, IsStaffMember, get_active_member
 
 
 def _user_payload(user, member):
     """The profile the frontend caches on the device for offline use."""
+    church = Church.objects.filter(pk=member.church_id).first() if member.church_id else None
     return {
         'id': str(member.id),
         'email': user.email,
         'name': (member.full_name or '').strip() or user.first_name or user.username,
         'role': member.role,
         'church_id': str(member.church_id) if member.church_id else None,
+        # the church's own branding (empty = the app's default name and logo)
+        'church': {
+            'name': (church.name or '').strip() if church else '',
+            'app_name': (church.app_name or '').strip() if church else '',
+            'logo_url': (church.logo_url or '').strip() if church else '',
+        },
     }
 
 
@@ -366,6 +373,28 @@ class VisitViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
         return response
 
 
+class PersonEventViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
+    """Confessions / communions of a person. Only admins and servants (not the call center)."""
+    queryset = PersonEvent.objects.filter(deleted_at__isnull=True)
+    serializer_class = PersonEventSerializer
+    permission_classes = [IsServantOrAdmin]
+    parent_fields = {'person_id': Person}
+
+    @staticmethod
+    def _own_only(member, event):
+        """Like a visit: only the account that registered it can change or delete it."""
+        if event.created_by != member.id:
+            raise PermissionDenied('يمكنك تعديل أو حذف تسجيلاتك فقط')
+
+    def perform_update(self, serializer):
+        self._own_only(get_active_member(self.request.user), serializer.instance)
+        super().perform_update(serializer)
+
+    def destroy(self, request, *args, **kwargs):
+        self._own_only(get_active_member(request.user), self.get_object())
+        return super().destroy(request, *args, **kwargs)
+
+
 # ==========================================================
 # OFFLINE SYNC ENDPOINT
 # ==========================================================
@@ -384,7 +413,11 @@ SYNC_TABLES = [
     ('family_phones', FamilyPhone, FamilyPhoneSerializer, True),
     ('family_internal_notes', FamilyInternalNote, FamilyInternalNoteSerializer, False),
     ('visits', Visit, VisitSerializer, True),
+    ('person_events', PersonEvent, PersonEventSerializer, True),
 ]
+
+# tables the call center never receives (confession records are private to the priests/servants)
+NOT_FOR_CALLERS = {'person_events'}
 
 
 @api_view(['GET'])
@@ -420,6 +453,8 @@ def sync_data(request):
 
     tables, deleted = {}, {}
     for key, model, serializer_class, soft_delete in SYNC_TABLES:
+        if member.role == 'caller' and key in NOT_FOR_CALLERS:
+            continue
         qs = model.objects.filter(church_id=member.church_id)
         if soft_delete:
             live = qs.filter(deleted_at__isnull=True)

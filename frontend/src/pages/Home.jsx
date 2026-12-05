@@ -7,12 +7,14 @@ import { useTables, useOutboxCounts, areaLabel } from '../data.js';
 import { ListLink } from '../components/ui.jsx';
 import { openGlobalSearch } from '../searchIndex.js';
 import PriestAvatar from '../components/PriestAvatar.jsx';
+import { useBranding, logoFallback } from '../branding.js';
 import AccountSheet from '../components/AccountSheet.jsx';
 import NotificationsSheet from '../components/NotificationsSheet.jsx';
 import { useCallNotifications } from '../notifications.js';
 
 export default function Home() {
   const { user, logout, runSync, syncing, syncError } = useAuth();
+  const brand = useBranding();
   const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families']);
   const counts = useOutboxCounts();
   const [sheet, setSheet] = useState(null); // 'account' | 'notifications' | null
@@ -77,14 +79,15 @@ export default function Home() {
 
         <div className="mb-2">
           <img
-            src="/church-visitation-logo.svg"
-            alt="Church visitation"
+            src={brand.logo}
+            onError={logoFallback}
+            alt={brand.name}
             width={48}
             height={48}
             className="mx-auto block object-contain"
           />
         </div>
-        <h1 className="text-2xl font-bold">الافتقاد الميداني</h1>
+        <h1 className="text-2xl font-bold">{brand.name}</h1>
         <div className="mt-4 relative max-w-md mx-auto">
           <button
             type="button"

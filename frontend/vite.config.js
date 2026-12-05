@@ -9,11 +9,11 @@ export default defineConfig(({ command }) => ({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt', // the user taps "تحديث" (see components/UpdatePrompt.jsx)
-      includeAssets: ['favicon.svg', 'church-visitation-logo.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'favicon.png', 'church-visitation-logo.svg', 'apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'الافتقاد الميداني',
-        short_name: 'افتقاد',
+        name: 'شعبك',
+        short_name: 'شعبك',
         description: 'تطبيق خدمة الافتقاد — يعمل بدون اتصال',
         theme_color: '#243F66',
         background_color: '#F7F5F2',
