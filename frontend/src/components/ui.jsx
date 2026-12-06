@@ -70,6 +70,17 @@ export function Loading() {
   return <p className="text-center text-gray-500 p-10">جاري التحميل...</p>;
 }
 
+// grey placeholder cards while a list screen reads its data (the screen's header is already shown)
+export function ListSkeleton({ rows = 5 }) {
+  return (
+    <div className="space-y-3 p-4" aria-busy="true" aria-label="جاري التحميل">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="h-24 animate-pulse rounded-2xl bg-white shadow-sm" />
+      ))}
+    </div>
+  );
+}
+
 export function NotFound({ back = '/', text = 'غير موجود على هذا الجهاز' }) {
   return (
     <div className="p-10 text-center">

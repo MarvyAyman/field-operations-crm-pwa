@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Download, Plus, Search } from 'lucide-react';
-import { PageHeader, Loading } from '../components/ui.jsx';
+import { PageHeader, ListSkeleton } from '../components/ui.jsx';
 import { useTables, inputClass, lookupLabel } from '../data.js';
 import {
   PAGE_SIZE, PERIODS, buildConfessors, baseFilter, periodFilter, countRange, statsOf, priestsOf,
@@ -44,7 +44,14 @@ export default function MyChildren() {
   const yearly = period === 'all' || period === 'stale' || (period === 'range' && !from && !to);   // no date filter = the default last year
   const exportList = (opt) => downloadXlsx(list, range, opt, reportName(priestId ? priestName(priestId) : '', range, yearly), yearly);
 
-  if (loading) return <Loading />;
+  if (loading) {
+    return (
+      <div className="pb-32">
+        <PageHeader title="سجل الاعتراف" subtitle="متابعة تواريخ الاعتراف" />
+        <ListSkeleton />
+      </div>
+    );
+  }
   const close = () => setSheet(null);
 
   return (

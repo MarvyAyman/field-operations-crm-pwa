@@ -197,6 +197,24 @@ if (typeof window !== 'undefined') {
     else tables.forEach((t) => tableVer.set(t, (tableVer.get(t) || 0) + 1));
   });
 }
+// Reads the big tables into the cache in the background (while the user is on a light screen), one at a time and only when the
+// browser is idle, so the heavy screens (المتناولون / سجل الاعتراف) open at once instead of showing "loading" on the first visit.
+// Only tables that are not in the cache yet are read; later changes are refreshed by the screens themselves.
+const idle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 300));
+let prewarming = false;
+export function prewarmTables(names, sync) {
+  if (prewarming) return;
+  const todo = names.filter((n) => !cache.has(n));
+  if (!todo.length) return;
+  prewarming = true;
+  const next = () => {
+    const n = todo.shift();
+    if (!n) { prewarming = false; return; }
+    if (cache.has(n)) { idle(next); return; }
+    fetchTable(n, verOf(n, sync)).finally(() => idle(next));
+  };
+  idle(next);
+}
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const getRev = () => storeRev;
 

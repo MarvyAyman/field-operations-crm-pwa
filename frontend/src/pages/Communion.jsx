@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { Archive, CalendarDays, Plus, Search } from 'lucide-react';
-import { Loading } from '../components/ui.jsx';
+import { ListSkeleton } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
 import { useTables, inputClass } from '../data.js';
 import { KIND } from '../confession/confessors.js';
@@ -44,7 +44,17 @@ export default function Communion() {
     runSync();
   };
 
-  if (loading) return <Loading />;
+  if (loading) {
+    return (
+      <div className="pb-32">
+        <header className="bg-navy text-white px-5 pt-6 pb-5 rounded-b-3xl border-b-4 border-gold shadow-md">
+          <h1 className="text-3xl font-extrabold">المتناولون</h1>
+          <p className="text-sm text-white/80 mt-1">سجل المتابعة والمناولة</p>
+        </header>
+        <ListSkeleton />
+      </div>
+    );
+  }
   const close = () => setSheet(null);
   const open = (type) => (row) => setSheet({ type, row });
 

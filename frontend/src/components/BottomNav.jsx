@@ -1,6 +1,8 @@
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { Home, Search, Users, ClipboardCheck } from 'lucide-react';
 import ChaliceIcon from './ChaliceIcon.jsx';
+import { useEffect } from 'react';
+import { prewarmTables } from '../data.js';
 import { useAuth } from '../auth.jsx';
 import { openGlobalSearch } from '../searchIndex.js';
 
@@ -25,8 +27,12 @@ function Item({ to, onClick, icon: Icon, label, active }) {
 
 // Bottom navigation: الرئيسية | المتناولون | بحث | زياراتي | سجل الاعتراف  (RTL: الرئيسية on the right)
 export default function BottomNav() {
-  const { user } = useAuth();
+  const { user, syncVersion } = useAuth();
   const { pathname } = useLocation();
+  // the heavy screens' tables are read in the background right after the first screen is up
+  useEffect(() => {
+    if (user) prewarmTables(['lookup_values', 'people', 'person_events', 'communion_members', 'families', 'buildings', 'streets', 'areas'], syncVersion);
+  }, [user, syncVersion]);
   if (!user || pathname === '/family/add' || pathname === '/building/add' || !is(SHOWN, pathname)) return null;
   const home = is(HOME_GROUP, pathname);
   return (
