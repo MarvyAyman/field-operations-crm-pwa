@@ -212,8 +212,8 @@ export default function FollowUp() {
                         <span className="block text-xs text-gray-500 truncate">{[where(f), lookupLabel(v.status_id), v.notes].filter(Boolean).join(' · ') || '—'}</span>
                       </span>
                       {visitTime(v.created_at) && (
-                        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-maroon px-3 py-1.5 text-sm font-bold text-white">
-                          <Clock className="h-4 w-4 text-gold" />{visitTime(v.created_at)}
+                        <span className="flex shrink-0 items-center gap-1 text-xs text-gray-400">
+                          <Clock className="h-3.5 w-3.5" />{visitTime(v.created_at)}
                         </span>
                       )}
                     </Link>

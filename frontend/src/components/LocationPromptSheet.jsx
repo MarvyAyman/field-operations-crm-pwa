@@ -48,16 +48,16 @@ export default function LocationPromptSheet({ building, neighbours, onDone, onCl
           </p>
           {error && <p role="alert" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900 text-right">{error}</p>}
           <button
-            type="button" disabled={phase === 'locating'} onClick={() => { close(); onDone(false); }}
-            className="w-full rounded-xl border-2 border-gray-300 bg-white p-3.5 text-lg font-bold text-gray-600 disabled:opacity-50"
-          >
-            تخطي ومتابعة الزيارة
-          </button>
-          <button
             type="button" disabled={phase === 'locating'} onClick={() => record(close)}
-            className="w-full rounded-xl bg-maroon p-3.5 text-lg font-bold text-white flex items-center justify-center gap-2 disabled:opacity-70"
+            className="w-full rounded-xl bg-maroon p-4 text-lg font-bold text-white shadow-md flex items-center justify-center gap-2 disabled:opacity-70"
           >
             {phase === 'locating' ? <><Loader2 className="h-5 w-5 animate-spin" /> جارٍ تحديد الموقع...</> : <><LocateFixed className="h-5 w-5" /> {phase === 'failed' ? 'إعادة المحاولة' : 'تسجيل موقعي الآن'}</>}
+          </button>
+          <button
+            type="button" disabled={phase === 'locating'} onClick={() => { close(); onDone(false); }}
+            className="w-full p-2 text-base font-bold text-gray-500 underline underline-offset-4 disabled:opacity-50"
+          >
+            تخطي ومتابعة الزيارة
           </button>
         </div>
       )}
