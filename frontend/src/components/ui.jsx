@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, ChevronLeft, Home } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Home, Check, X, ListChecks } from 'lucide-react';
 
 // Blue header with a back arrow (RTL: the arrow points right)
 // The path above the current page (home › area › street › building): every step is one tap away.
@@ -98,3 +98,26 @@ export function ListLink({ to, highlight = false, children }) {
   );
 }
 
+
+// the round tick of a row in select mode
+export function TickBox({ checked }) {
+  return (
+    <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${checked ? 'border-maroon bg-maroon text-white' : 'border-gray-300 bg-white'}`}>
+      {checked && <Check className="h-4 w-4" strokeWidth={3} />}
+    </span>
+  );
+}
+
+// header button: start / stop select mode
+export function SelectToggle({ on, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={on ? 'إنهاء التحديد' : 'تحديد للنقل'}
+      className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold bg-maroon"
+    >
+      {on ? <X className="h-6 w-6 text-gold" /> : <ListChecks className="h-6 w-6 text-gold" />}
+    </button>
+  );
+}

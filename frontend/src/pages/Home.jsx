@@ -1,3 +1,4 @@
+import InstallBanner from '../components/InstallBanner.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Bell, RefreshCw, AlertTriangle, BarChart3, ChevronLeft, PlusCircle } from 'lucide-react';
@@ -106,6 +107,7 @@ export default function Home() {
       </header>
 
       <div className="p-4 mt-4">
+        <InstallBanner className="mb-4" />
         {counts.pending > 0 && (
           <p className="mb-4 p-3 rounded-lg bg-gold/20 text-navy font-bold text-center">
             {counts.pending} تعديل محفوظ على الجهاز بانتظار الإرسال

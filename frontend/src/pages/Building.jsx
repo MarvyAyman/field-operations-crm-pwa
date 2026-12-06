@@ -1,10 +1,13 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Pencil, MapPin } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { deleteRow } from '../db';
 import { useTables, buildingLabel, lastVisitByFamily, placeCrumbs } from '../data.js';
-import { PageHeader, ListLink, Loading, NotFound, PendingBadge } from '../components/ui.jsx';
+import { PageHeader, ListLink, Loading, NotFound, PendingBadge, TickBox, SelectToggle } from '../components/ui.jsx';
+import SelectionBar from '../components/SelectionBar.jsx';
+import MoveSheet from '../components/MoveSheet.jsx';
+import { useSelection, arNum } from '../useSelection.js';
 
 // Families living in one building
 export default function Building() {
@@ -15,6 +18,14 @@ export default function Building() {
 
   const building = data.buildings.find((b) => b.id === buildingId);
   const street = data.streets.find((s) => s.id === building?.street_id);
+  const sel = useSelection();
+  const [moving, setMoving] = useState(false);
+  const [done, setDone] = useState('');
+  useEffect(() => {
+    if (!done) return undefined;
+    const t = setTimeout(() => setDone(''), 6000);
+    return () => clearTimeout(t);
+  }, [done]);
 
   const families = useMemo(() => {
     const lastVisit = lastVisitByFamily(data.visits);
@@ -44,15 +55,17 @@ export default function Building() {
     <div className="pb-32">
       <PageHeader
         title={buildingLabel(building)}
-        subtitle={street?.name}
+        subtitle={sel.on ? `تم تحديد ${arNum(sel.ids.size)} من ${arNum(families.length)}` : street?.name}
+        action={families.length > 0 ? <SelectToggle on={sel.on} onClick={sel.on ? sel.stop : sel.start} /> : null}
         back={street ? `/street/${street.id}` : '/'}
         crumbs={placeCrumbs({ area: data.areas.find((a) => a.id === street?.area_id), street })}
       />
 
       <div className="p-4 space-y-3">
+        {done && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm font-bold text-green-800">{done}</p>}
         {building.notes && <p className="p-3 rounded-lg bg-white text-gray-700 shadow-sm">{building.notes}</p>}
 
-        <div className="flex gap-2">
+        {!sel.on && <div className="flex gap-2">
           <Link
             to={`/building/${buildingId}/edit`}
             className="flex-1 bg-gold/15 text-navy border-2 border-gold/50 font-bold p-4 rounded-xl flex items-center justify-center gap-2"
@@ -71,10 +84,26 @@ export default function Building() {
               <MapPin className="w-5 h-5" />
             </a>
           )}
-        </div>
+        </div>}
 
         {families.length === 0 && <p className="text-center text-gray-500 pt-4">لا توجد أسر في هذا المبنى</p>}
-        {families.map((f) => (
+        {families.map((f) => (sel.on ? (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => sel.toggle(f.id)}
+            aria-pressed={sel.ids.has(f.id)}
+            className={`flex w-full items-center gap-3 rounded-xl border-2 bg-white p-4 text-right shadow-sm ${sel.ids.has(f.id) ? 'border-maroon bg-maroon/5' : 'border-transparent'}`}
+          >
+            <TickBox checked={sel.ids.has(f.id)} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold text-navy">{f.family_name}</span>
+              <span className="text-sm text-gray-500">
+                {[f.floor_no && `الدور ${f.floor_no}`, f.apartment_no && `شقة ${f.apartment_no}`].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+          </button>
+        ) : (
           <ListLink key={f.id} to={`/family/${f.id}`}>
             <span>
               <span className="font-bold text-lg block">
@@ -89,12 +118,33 @@ export default function Building() {
               {f.lastVisit ? `آخر زيارة ${f.lastVisit}` : 'لم تتم زيارتها'}
             </span>
           </ListLink>
-        ))}
+        )))}
 
-        <button type="button" onClick={handleDelete} className="w-full text-red-600 underline pt-6">
-          حذف المبنى
-        </button>
+        {!sel.on && (
+          <button type="button" onClick={handleDelete} className="w-full text-red-600 underline pt-6">
+            حذف المبنى
+          </button>
+        )}
       </div>
+      {sel.on && (
+        <SelectionBar
+          count={sel.ids.size}
+          total={families.length}
+          noun="أسر"
+          onAll={() => sel.setAll(families.map((f) => f.id))}
+          onNone={() => sel.setAll([])}
+          onMove={() => setMoving(true)}
+        />
+      )}
+      {moving && (
+        <MoveSheet
+          kind="families"
+          ids={[...sel.ids]}
+          from={{ streetId: building.street_id }}
+          onClose={() => setMoving(false)}
+          onDone={(msg) => { setDone(msg); sel.stop(); }}
+        />
+      )}
     </div>
   );
 }

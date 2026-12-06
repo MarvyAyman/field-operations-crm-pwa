@@ -1,3 +1,4 @@
+import InstallBanner from '../components/InstallBanner.jsx';
 import { Navigate } from 'react-router-dom';
 import { useState } from 'react';
 import { WifiOff, RefreshCw } from 'lucide-react';
@@ -80,6 +81,8 @@ export default function Login() {
           </button>
         )}
       </div>
+
+      <InstallBanner className="mt-6 w-full max-w-sm" />
 
       {message && <p className="text-red-600 mt-4 text-center font-bold">{message}</p>}
     </div>
