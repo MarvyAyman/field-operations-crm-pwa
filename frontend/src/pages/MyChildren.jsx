@@ -6,6 +6,8 @@ import {
   PAGE_SIZE, PERIODS, buildConfessors, baseFilter, periodFilter, countRange, statsOf, priestsOf,
   downloadXlsx, reportName, fmtDate,
 } from '../confession/confessors.js';
+import Pagination from '../components/Pagination.jsx';
+import { usePage } from '../usePage.js';
 import ConfessorCard from '../confession/ConfessorCard.jsx';
 import RecordSheet from '../confession/RecordSheet.jsx';
 import HistorySheet from '../confession/HistorySheet.jsx';
@@ -15,7 +17,7 @@ import AddConfessorSheet from '../confession/AddConfessorSheet.jsx';
 const TABLES = ['lookup_values', 'areas', 'streets', 'buildings', 'families', 'people', 'person_events'];
 const CHIP = 'px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap border';
 
-// "أولادي في الاعتراف": the people whose confessor is one of the priests, with follow-up of their confessions
+// "سجل الاعتراف": the people whose confessor is one of the priests, with follow-up of their confessions
 export default function MyChildren() {
   const { data, loading } = useTables(TABLES);
   const [priestId, setPriestId] = useState('');
@@ -23,7 +25,6 @@ export default function MyChildren() {
   const [period, setPeriod] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [limit, setLimit] = useState({ sig: '', n: PAGE_SIZE });
   const [sheet, setSheet] = useState(null);   // { type: 'add' | 'record' | 'history', row? }
 
   const deferredQ = useDeferredValue(q);
@@ -36,7 +37,8 @@ export default function MyChildren() {
 
   const shownList = list;
   const sig = [priestId, deferredQ, period, from, to].join('|');
-  const n = limit.sig === sig ? limit.n : PAGE_SIZE;
+  const paging = usePage(sig, PAGE_SIZE);
+  const totalPages = paging.pages(shownList.length);
   const priestName = (id) => { const l = data.lookup_values.find((x) => x.id === id); return l ? lookupLabel(l) : ''; };
 
   const yearly = period === 'all' || period === 'stale' || (period === 'range' && !from && !to);   // no date filter = the default last year
@@ -48,7 +50,7 @@ export default function MyChildren() {
   return (
     <div className="pb-32">
       <PageHeader
-        title="أولادي في الاعتراف"
+        title="سجل الاعتراف"
         subtitle="متابعة تواريخ الاعتراف"
         action={(
           <button type="button" aria-label="إضافة معترف" onClick={() => setSheet({ type: 'add' })} className="h-10 w-10 rounded-xl border border-gold bg-maroon flex items-center justify-center">
@@ -95,7 +97,7 @@ export default function MyChildren() {
         )}
 
         <div className="flex items-center justify-between text-sm text-gray-500">
-          <span>عرض {Math.min(n, shownList.length)} من {shownList.length}</span>
+          <span>{shownList.length} معترف</span>
           {(
             <button type="button" onClick={() => setSheet({ type: 'export' })} disabled={list.length === 0} className="flex items-center gap-1.5 rounded-xl border border-gold px-3 py-2 font-bold text-navy bg-white disabled:opacity-40">
               <Download className="w-4 h-4" /> تصدير
@@ -107,16 +109,12 @@ export default function MyChildren() {
         {shownList.length === 0 && <p className="text-center text-gray-500 py-10">{all.length === 0 ? 'لا يوجد معترفون بعد. اضغط + لإضافة معترف.' : 'لا توجد نتائج'}</p>}
 
           <ul className="space-y-3">
-            {list.slice(0, n).map((row) => (
+            {paging.slice(list).map((row) => (
               <ConfessorCard key={row.id} row={row} range={range} onRecord={(r) => setSheet({ type: 'record', row: r })} onHistory={(r) => setSheet({ type: 'history', row: r })} />
             ))}
           </ul>
 
-        {shownList.length > n && (
-          <button type="button" onClick={() => setLimit({ sig, n: n + PAGE_SIZE })} className="w-full border-2 border-navy/20 text-navy font-bold p-3 rounded-xl bg-white">
-            عرض المزيد ({shownList.length - n})
-          </button>
-        )}
+        <Pagination page={paging.page} pages={totalPages} onChange={paging.setPage} />
       </div>
 
       {sheet?.type === 'export' && <ExportSheet total={list.length} onExport={exportList} onClose={close} />}

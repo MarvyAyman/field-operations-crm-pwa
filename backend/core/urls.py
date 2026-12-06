@@ -11,6 +11,8 @@ router.register(r'people', views.PersonViewSet, basename='people')
 router.register(r'family-phones', views.FamilyPhoneViewSet, basename='family-phones')
 router.register(r'family-internal-notes', views.FamilyInternalNoteViewSet, basename='family-internal-notes')
 router.register(r'visits', views.VisitViewSet, basename='visits')
+router.register(r'person-events', views.PersonEventViewSet, basename='person-events')
+router.register(r'communion-members', views.CommunionMemberViewSet, basename='communion-members')
 router.register(r'call-logs', calls.CallLogViewSet, basename='call-logs')
 router.register(r'lookups', views.LookupValueViewSet, basename='lookups')
 

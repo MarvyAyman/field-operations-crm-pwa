@@ -18,12 +18,12 @@ from rest_framework.response import Response
 
 from .models import (
     Area, Street, Building, Family, Person, PersonEvent,
-    FamilyPhone, FamilyInternalNote, Visit, LookupValue, Member, Church,
+    FamilyPhone, FamilyInternalNote, Visit, LookupValue, Member, Church, CommunionMember,
 )
 from .serializers import (
     AreaSerializer, StreetSerializer, BuildingSerializer,
     FamilySerializer, PersonSerializer, FamilyPhoneSerializer, FamilyInternalNoteSerializer,
-    VisitSerializer, LookupValueSerializer, PersonEventSerializer
+    VisitSerializer, LookupValueSerializer, PersonEventSerializer, CommunionMemberSerializer
 )
 from .permissions import IsAdminRole, IsServantOrAdmin, IsStaffMember, get_active_member
 
@@ -395,6 +395,14 @@ class PersonEventViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
         return super().destroy(request, *args, **kwargs)
 
 
+class CommunionMemberViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
+    """The communion follow-up list. Any servant / admin can add, edit or archive (it is a shared list)."""
+    queryset = CommunionMember.objects.filter(deleted_at__isnull=True)
+    serializer_class = CommunionMemberSerializer
+    permission_classes = [IsServantOrAdmin]
+    parent_fields = {'person_id': Person}
+
+
 # ==========================================================
 # OFFLINE SYNC ENDPOINT
 # ==========================================================
@@ -414,10 +422,11 @@ SYNC_TABLES = [
     ('family_internal_notes', FamilyInternalNote, FamilyInternalNoteSerializer, False),
     ('visits', Visit, VisitSerializer, True),
     ('person_events', PersonEvent, PersonEventSerializer, True),
+    ('communion_members', CommunionMember, CommunionMemberSerializer, True),
 ]
 
 # tables the call center never receives (confession records are private to the priests/servants)
-NOT_FOR_CALLERS = {'person_events'}
+NOT_FOR_CALLERS = {'person_events', 'communion_members'}
 
 
 @api_view(['GET'])

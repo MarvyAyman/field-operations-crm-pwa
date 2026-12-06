@@ -11,7 +11,8 @@ export const TABLES = [
   'family_phones',
   'family_internal_notes',
   'visits',
-  'person_events',   // confessions / communions (kind column)
+  'person_events',      // confessions / communions (kind column)
+  'communion_members',  // the communion follow-up list
 ];
 
 // Strictly increasing timestamps, so changes made in the same millisecond keep their
@@ -24,14 +25,30 @@ function stamp() {
 
 // Fired after every change made on this device, so open screens can refresh
 export const LOCAL_CHANGE_EVENT = 'local-db-change';
-const notifyChange = () => window.dispatchEvent(new Event(LOCAL_CHANGE_EVENT));
+// Changes are announced in one batch (a sync of many rows used to make every open screen re-read every table once per
+// row). `tables` = which data tables changed, so screens re-read only those; no argument = everything.
+let changed = new Set();
+let allChanged = false;
+let notifyTimer = null;
+function notifyChange(...tables) {
+  if (tables.length === 0) allChanged = true;
+  else tables.forEach((t) => changed.add(t));
+  if (notifyTimer) return;
+  notifyTimer = setTimeout(() => {
+    notifyTimer = null;
+    const detail = { tables: allChanged ? null : [...changed] };
+    changed = new Set();
+    allChanged = false;
+    window.dispatchEvent(new CustomEvent(LOCAL_CHANGE_EVENT, { detail }));
+  }, 40);
+}
 
 let dbPromise = null;
 
 export function getDB() {
   if (!dbPromise) {
     // v5 adds person_events (v4 added family_internal_notes). Existing stores (and the outbox) are kept as they are.
-    dbPromise = openDB('visitation-db', 5, {
+    dbPromise = openDB('visitation-db', 6, {
       upgrade(db) {
         for (const table of TABLES) {
           if (!db.objectStoreNames.contains(table)) {
@@ -121,7 +138,7 @@ export async function createRow(table, row) {
     rev: 1,
   });
   await tx.done;
-  notifyChange();
+  notifyChange(table);
 }
 
 export async function updateRow(table, id, patch) {
@@ -150,7 +167,7 @@ export async function updateRow(table, id, patch) {
   }
 
   await tx.done;
-  notifyChange();
+  notifyChange(table);
 }
 
 export async function deleteRow(table, id) {
@@ -189,19 +206,36 @@ export async function deleteRow(table, id) {
   }
 
   await tx.done;
-  notifyChange();
+  notifyChange(table, 'people', 'visits', 'family_phones');
 }
 
 // ---------------------------------------------------------------
 // Outbox reading / bookkeeping (used by sync.js and the UI)
 // ---------------------------------------------------------------
+// Send order. A change keeps the time of its FIRST edit, so "oldest first" is not enough: a family moved into a
+// building that was typed in later would be sent BEFORE that building exists and the server would refuse it.
+// So: parents before children for creates and edits (area, street, building, family, then what belongs to a family),
+// and deletes last, children first.
+const RANK = {
+  areas: 0, streets: 1, buildings: 2, families: 3,
+  people: 4, family_phones: 4, family_internal_notes: 4, visits: 4,
+  person_events: 5, communion_members: 5,
+};
+const rankOf = (i) => RANK[i.table] ?? 9;
+export function byDependency(a, b) {
+  const del = (i) => (i.op === 'delete' ? 1 : 0);
+  if (del(a) !== del(b)) return del(a) - del(b);
+  const r = del(a) ? rankOf(b) - rankOf(a) : rankOf(a) - rankOf(b);
+  return r || a.createdAt.localeCompare(b.createdAt);
+}
+
 export async function getOutbox() {
   const db = await getDB();
   const items = await db.getAll('outbox');
   // old entries (v2 of this app) only had { id, type:'family', payload, createdAt }
   return items
     .map((item) => ({ table: 'families', op: 'create', rev: 0, ...item }))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    .sort(byDependency);
 }
 
 export async function getOutboxCounts() {
@@ -235,7 +269,7 @@ export async function markSynced(item, serverRow) {
   }
 
   await tx.done;
-  notifyChange();
+  notifyChange(item.table);
 }
 
 // The server rejected it for good (validation, permission): keep it, remember why, stop retrying
@@ -243,7 +277,7 @@ export async function markFailed(id, message) {
   const db = await getDB();
   const item = await db.get('outbox', id);
   if (item) await db.put('outbox', { ...item, error: message });
-  notifyChange();
+  notifyChange('outbox');
 }
 
 // The server had a temporary problem (5xx): retry later, give up after 5 tries
@@ -257,7 +291,7 @@ export async function markAttempt(id) {
     attempts,
     ...(attempts >= 5 ? { error: 'الخادم لا يستجيب لهذا الطلب' } : {}),
   });
-  if (attempts >= 5) notifyChange();
+  if (attempts >= 5) notifyChange('outbox');
 }
 
 // Throw away every rejected change and download the server's version again

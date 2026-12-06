@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import (
     Area, Street, Building, Family, Person,
-    FamilyPhone, Visit, LookupValue, FamilyInternalNote, Member, PersonEvent
+    FamilyPhone, Visit, LookupValue, FamilyInternalNote, Member, PersonEvent, CommunionMember
 )
 
 
@@ -102,14 +102,9 @@ class FamilyPhoneSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
-class VisitSerializer(serializers.ModelSerializer):
-    id = serializers.UUIDField(required=False)  # created on the device
+class CreatedByNameMixin(serializers.Serializer):
+    """created_by_name = the member who registered the row (cached per request)."""
     created_by_name = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Visit
-        fields = '__all__'
-        read_only_fields = ['created_by']  # set by the server from the logged-in member
 
     def get_created_by_name(self, obj):
         if not obj.created_by:
@@ -121,6 +116,15 @@ class VisitSerializer(serializers.ModelSerializer):
         return cache[obj.created_by]
 
 
+class VisitSerializer(CreatedByNameMixin, serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)  # created on the device
+
+    class Meta:
+        model = Visit
+        fields = '__all__'
+        read_only_fields = ['created_by']  # set by the server from the logged-in member
+
+
 class FamilyInternalNoteSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(required=False)  # created on the device
 
@@ -129,7 +133,7 @@ class FamilyInternalNoteSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
-class PersonEventSerializer(serializers.ModelSerializer):
+class PersonEventSerializer(CreatedByNameMixin, serializers.ModelSerializer):
     id = serializers.UUIDField(required=False)  # created on the device
 
     class Meta:
@@ -140,4 +144,23 @@ class PersonEventSerializer(serializers.ModelSerializer):
     def validate_kind(self, value):
         if value not in ('confession', 'communion'):
             raise serializers.ValidationError('نوع غير معروف')
+        return value
+
+
+class CommunionMemberSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)  # created on the device
+
+    class Meta:
+        model = CommunionMember
+        fields = '__all__'
+        read_only_fields = ['created_by']
+
+    def validate_status(self, value):
+        if value not in ('active', 'archived'):
+            raise serializers.ValidationError('حالة غير معروفة')
+        return value
+
+    def validate_archive_reason(self, value):
+        if value and value not in ('deceased', 'recovered'):
+            raise serializers.ValidationError('سبب غير معروف')
         return value

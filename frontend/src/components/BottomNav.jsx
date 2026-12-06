@@ -1,21 +1,13 @@
 import { Link, matchPath, useLocation } from 'react-router-dom';
-import { Home, Plus, Search, Users, ClipboardCheck } from 'lucide-react';
+import { Home, Search, Users, ClipboardCheck } from 'lucide-react';
+import ChaliceIcon from './ChaliceIcon.jsx';
 import { useAuth } from '../auth.jsx';
 import { openGlobalSearch } from '../searchIndex.js';
 
 // pages that show the bar (forms hide it: they have their own save button and the keyboard)
-const SHOWN = ['/', '/area/:id', '/street/:id', '/building/:id', '/family/:id', '/dashboard', '/follow-up', '/my-children', '/my-children/:personId'];
+const SHOWN = ['/', '/area/:id', '/street/:id', '/building/:id', '/family/:id', '/dashboard', '/follow-up', '/my-children', '/my-children/:personId', '/communion'];
 const HOME_GROUP = ['/', '/dashboard', '/area/:id', '/street/:id', '/building/:id', '/family/:id'];
 const is = (patterns, path) => patterns.some((p) => matchPath({ path: p, end: true }, path));
-
-// "+" adds a family where you are standing: inside an area / street / building it comes pre-filled
-function addTarget(path) {
-  const m = (p) => matchPath({ path: p, end: true }, path)?.params.id;
-  if (m('/area/:id')) return `/family/add?area=${m('/area/:id')}`;
-  if (m('/street/:id')) return `/family/add?street=${m('/street/:id')}`;
-  if (m('/building/:id')) return `/family/add?building=${m('/building/:id')}`;
-  return '/family/add';
-}
 
 function Item({ to, onClick, icon: Icon, label, active }) {
   const cls = `relative flex-1 flex flex-col items-center justify-center gap-1 h-full px-0.5 text-[11px] font-bold ${active ? 'text-navy' : 'text-gray-500'}`;
@@ -31,7 +23,7 @@ function Item({ to, onClick, icon: Icon, label, active }) {
     : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
 
-// Bottom navigation: الرئيسية | إضافة | بحث | زياراتي | أولادي في الاعتراف  (RTL: الرئيسية on the right)
+// Bottom navigation: الرئيسية | المتناولون | بحث | زياراتي | سجل الاعتراف  (RTL: الرئيسية on the right)
 export default function BottomNav() {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -45,7 +37,7 @@ export default function BottomNav() {
     >
       <div className="mx-auto flex h-[68px] max-w-md items-stretch px-1">
       <Item to="/" icon={Home} label="الرئيسية" active={home} />
-      <Item to={addTarget(pathname)} icon={Plus} label="أسرة جديدة" active={false} />
+      <Item to="/communion" icon={ChaliceIcon} label="المتناولون" active={pathname.startsWith('/communion')} />
       <button
         type="button"
         onClick={openGlobalSearch}
@@ -58,7 +50,7 @@ export default function BottomNav() {
         <span>بحث</span>
       </button>
       <Item to="/follow-up" icon={ClipboardCheck} label="زياراتي" active={pathname === '/follow-up'} />
-      <Item to="/my-children" icon={Users} label="الاعتراف" active={pathname.startsWith('/my-children')} />
+      <Item to="/my-children" icon={Users} label="سجل الاعتراف" active={pathname.startsWith('/my-children')} />
       </div>
     </nav>
   );

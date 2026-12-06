@@ -230,3 +230,23 @@ class PersonEvent(models.Model):
     class Meta:
         managed = False
         db_table = 'person_events'
+
+
+class CommunionMember(models.Model):
+    """A person on the communion follow-up list ("المتناولون"). Each communion itself is a person_events row (kind='communion')."""
+    id = models.UUIDField(primary_key=True)
+    church_id = models.UUIDField(blank=True, null=True)
+    person_id = models.UUIDField(blank=True, null=True)
+    note = models.TextField(blank=True, null=True)           # e.g. "يفضل الاتصال مساءً"
+    status = models.TextField(default='active')               # active / archived
+    archive_reason = models.TextField(blank=True, null=True)  # deceased / recovered
+    archived_on = models.DateField(blank=True, null=True)
+    created_by = models.UUIDField(blank=True, null=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
+    updated_by = models.UUIDField(blank=True, null=True)
+    deleted_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'communion_members'

@@ -42,6 +42,7 @@ const ENDPOINTS = {
   family_internal_notes: '/family-internal-notes/',
   visits: '/visits/',
   person_events: '/person-events/',
+  communion_members: '/communion-members/',
 };
 
 function errorMessage(err) {

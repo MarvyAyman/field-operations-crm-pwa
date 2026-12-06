@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Bell, RefreshCw, AlertTriangle, BarChart3, ChevronLeft } from 'lucide-react';
+import { Search, Bell, RefreshCw, AlertTriangle, BarChart3, ChevronLeft, PlusCircle } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { discardFailed } from '../db';
 import { useTables, useOutboxCounts, areaLabel } from '../data.js';
@@ -126,7 +126,14 @@ export default function Home() {
         {(
           // ---------- regions ----------
           <>
-            <h2 className="text-xl font-bold text-navy text-center mb-6">اختيار المنطقة</h2>
+            <div className="mb-6 flex items-center justify-between gap-3">
+              <span className="text-sm text-gray-600">لم تجد الأسرة؟</span>
+              <Link to="/family/add" className="flex items-center gap-2 rounded-xl border-2 border-maroon px-4 py-2.5 font-bold text-maroon">
+                <PlusCircle className="w-5 h-5" /> تسجيل أسرة جديدة
+              </Link>
+            </div>
+            <h2 className="text-xl font-bold text-navy mb-1">اختيار المنطقة</h2>
+            <p className="text-sm text-gray-500 mb-5">اختر منطقة لعرض الأسر.</p>
 
             <div className="space-y-4">
               {loading || ownAreas.length === 0 ? (

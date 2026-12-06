@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 // A sheet that slides up from the bottom (like Instagram comments). Closes by: tapping the dark area, Esc,
 // pulling the handle / title down, or the close() the content gets. `children` may be a function(close).
@@ -40,8 +41,9 @@ export default function BottomSheet({ title, label, onClose, children }) {
     setDrag(0);
   };
 
-  return (
-    <div className="fixed inset-0 z-50" role="presentation">
+  // drawn straight into <body> so no page container can put the bottom bar or the list above (or in front of) the sheet
+  return createPortal(
+    <div className="fixed inset-0 z-[100]" role="presentation">
       <div
         className="absolute inset-0 bg-black transition-opacity duration-200"
         style={{ opacity: shown ? Math.max(0, 0.4 - drag / 800) : 0 }}
@@ -64,6 +66,7 @@ export default function BottomSheet({ title, label, onClose, children }) {
         </div>
         <div className="max-h-[60vh] overflow-y-auto px-3 pb-2">{typeof children === 'function' ? children(close) : children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

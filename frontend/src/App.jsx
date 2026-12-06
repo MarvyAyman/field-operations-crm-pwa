@@ -18,6 +18,8 @@ import VisitForm from './pages/VisitForm';
 import Dashboard from './pages/Dashboard';
 import FollowUp from './pages/FollowUp';
 import MyChildren from './pages/MyChildren';
+import ConfessionHistory from './pages/ConfessionHistory';
+import Communion from './pages/Communion';
 import DeskApp from './desk/DeskApp.jsx';
 
 // حماية الصفحات التي تتطلب تسجيل دخول
@@ -54,8 +56,10 @@ function Shell() {
         <Route path="/" element={protect(<Home />)} />
 
         <Route path="/dashboard" element={protect(<Dashboard />)} />
+        <Route path="/communion" element={protect(<Communion />)} />
         <Route path="/follow-up" element={protect(<FollowUp />)} />
         <Route path="/my-children" element={protect(<MyChildren />)} />
+          <Route path="/my-children/:personId" element={protect(<ConfessionHistory />)} />
 
         <Route path="/area/:areaId" element={protect(<Area />)} />
         <Route path="/street/:streetId" element={protect(<Street />)} />

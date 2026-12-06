@@ -184,7 +184,19 @@ let storeRev = 0;
 const cache = new Map(); // table -> { rows, v }
 const inflight = new Map(); // `${table}@${v}` -> Promise
 const listeners = new Set();
-if (typeof window !== 'undefined') window.addEventListener(LOCAL_CHANGE_EVENT, () => { localVersion += 1; }); // registered first, so it runs before the hooks' own listeners
+// per-table versions: a screen re-reads only the tables that really changed (re-reading all of them on every tap made the
+// app slow once the data grew). `allVer` = something changed everywhere (or a table is unknown).
+let allVer = 0;
+const tableVer = new Map();
+const verOf = (table, sync) => `${sync}:${allVer}:${tableVer.get(table) || 0}`;
+if (typeof window !== 'undefined') {
+  window.addEventListener(LOCAL_CHANGE_EVENT, (e) => { // registered first, so it runs before the hooks' own listeners
+    localVersion += 1;
+    const tables = e.detail?.tables;
+    if (!tables) allVer += 1;
+    else tables.forEach((t) => tableVer.set(t, (tableVer.get(t) || 0) + 1));
+  });
+}
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const getRev = () => storeRev;
 
@@ -204,13 +216,6 @@ function fetchTable(table, v) {
   return inflight.get(k);
 }
 
-// loads (or refreshes) the tables for this data version; resolves with { table: rows }
-export async function prewarmTables(names, v) {
-  const ver = v ?? `${localVersion}`;
-  await Promise.all(names.filter((n) => cache.get(n)?.v !== ver).map((n) => fetchTable(n, ver)));
-  return Object.fromEntries(names.map((n) => [n, cache.get(n)?.rows || []]));
-}
-
 // Re-runs `callback` whenever the server was synced OR something changed on this device
 function useLocalRefresh() {
   const { syncVersion } = useAuth();
@@ -228,14 +233,15 @@ function useLocalRefresh() {
 // const { data, loading } = useTables(['families', 'visits'])  ->  data.families, data.visits
 export function useTables(names) {
   const v = useLocalRefresh();
+  const { syncVersion } = useAuth();
   const key = names.join(',');
   const rev = useSyncExternalStore(subscribe, getRev);
 
   useEffect(() => {
     const list = key.split(',');
-    const stale = list.filter((n) => cache.get(n)?.v !== v);
-    if (stale.length) Promise.all(stale.map((n) => fetchTable(n, v)));
-  }, [key, v]);
+    const stale = list.filter((n) => cache.get(n)?.v !== verOf(n, syncVersion));
+    if (stale.length) Promise.all(stale.map((n) => fetchTable(n, verOf(n, syncVersion))));
+  }, [key, v, syncVersion]);
 
   return useMemo(() => {
     const list = key.split(',');

@@ -3,6 +3,10 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Pencil, Phone, Trash2, ClipboardList, Copy, Check, ChevronDown, StickyNote } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
+import Pagination from '../components/Pagination.jsx';
+import { usePage } from '../usePage.js';
+import LocationPromptSheet from '../components/LocationPromptSheet.jsx';
+import { hasLocation } from '../location.js';
 import waIcon from '../assets/whatsapp-svgrepo-com.svg';
 import { deleteRow } from '../db';
 import { useTables, lookupsFor, LOOKUP, buildingLabel, areaLabel, confessorNames, placeCrumbs, sortPeople, personPhones, waNumber, isMobile } from '../data.js';
@@ -10,7 +14,7 @@ import { PageHeader, Loading, NotFound, PendingBadge } from '../components/ui.js
 
 const GENDER = { male: 'ذكر', female: 'أنثى' };
 
-const VISITS_SHOWN = 3; // the family page shows the latest visits first; the rest open with a button
+const VISITS_PER_PAGE = 5; // the visits list is paged: ‹ 1 2 3 ›
 const arNum = (n) => Number(n).toLocaleString('ar-EG', { useGrouping: false });
 function daysSince(dateIso) {
   const [y, m, d] = dateIso.split('-').map(Number);
@@ -126,10 +130,14 @@ export default function Family() {
   const setEditMode = (fn) => navigate(location.pathname, { replace: true, state: { edit: fn(editMode) } });
   const editState = editMode ? { edit: true } : undefined; // passed to the forms so they can return here in edit mode
   const [visitToDelete, setVisitToDelete] = useState(null);
-  const [showAllVisits, setShowAllVisits] = useState(false);
+  const [askLocation, setAskLocation] = useState(false);
   const [onlyNotes, setOnlyNotes] = useState(false);
+  const visitPaging = usePage(`${familyId}|${onlyNotes}`, VISITS_PER_PAGE);
   const [openVisits, setOpenVisits] = useState(() => new Set()); // visits whose long note is unfolded
   const [menu, setMenu] = useState(null); // which person's call / WhatsApp number box is open: 'personId:call' | 'personId:wa'
+
+  // the visit form never asks for the GPS on its own after the person skipped it here
+  const startVisit = (located) => navigate(`/family/${familyId}/visit/add`, { state: { ...editState, skipLocation: !located && !!building && !hasLocation(building) } });
 
   const people = useMemo(() => sortPeople(data.people.filter((p) => p.family_id === familyId && !p.deleted_at)), [data.people, familyId]);
   const visits = useMemo(
@@ -178,13 +186,13 @@ export default function Family() {
         )}
 
         <div className="flex gap-2">
-          <Link
-            to={`/family/${familyId}/visit/add`}
-            state={editState}
+          <button
+            type="button"
+            onClick={() => (building && !family.moved && !hasLocation(building) ? setAskLocation(true) : startVisit(false))}
             className="flex-1 bg-maroon text-white font-bold p-4 rounded-xl flex items-center justify-center gap-2"
           >
             <ClipboardList className="w-5 h-5" /> تسجيل زيارة
-          </Link>
+          </button>
           <button
             type="button"
             role="switch"
@@ -301,7 +309,7 @@ export default function Family() {
             const lastDays = visits[0].visited_on ? daysSince(visits[0].visited_on) : null;
             const withNotes = visits.filter((v) => v.notes);
             const base = onlyNotes ? withNotes : visits;
-            const list = showAllVisits || onlyNotes ? base : base.slice(0, VISITS_SHOWN);
+            const list = visitPaging.slice(base);
             const toggle = (id) => setOpenVisits((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
             return (
               <>
@@ -361,15 +369,20 @@ export default function Family() {
                     </div>
                   );
                 })}
-                {!onlyNotes && base.length > VISITS_SHOWN && (
-                  <button type="button" onClick={() => setShowAllVisits((v) => !v)} className="w-full rounded-xl bg-white p-3 text-sm font-bold text-navy shadow-sm">
-                    {showAllVisits ? 'عرض أقل' : `عرض كل الزيارات (${arNum(base.length)})`}
-                  </button>
-                )}
+                <Pagination page={visitPaging.page} pages={visitPaging.pages(base.length)} onChange={visitPaging.setPage} />
               </>
             );
           })()}
         </Section>
+
+        {askLocation && (
+          <LocationPromptSheet
+            building={building}
+            neighbours={data.buildings.filter((b) => b.street_id === building.street_id && b.id !== building.id && !b.deleted_at)}
+            onDone={startVisit}
+            onClose={() => setAskLocation(false)}
+          />
+        )}
 
         {visitToDelete && (
           <BottomSheet title={`حذف زيارة ${visitToDelete.visited_on}؟`} onClose={() => setVisitToDelete(null)}>

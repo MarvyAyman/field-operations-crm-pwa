@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Check, Users, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Users, X, Clock } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { useAuth } from '../auth.jsx';
 import { useTables } from '../data.js';
@@ -33,6 +33,12 @@ function customRange(from, to) {
 const TABS = [['week', 'هذا الأسبوع'], ['month', 'هذا الشهر'], ['year', 'هذا العام']];
 
 // "Visit tracking": a month calendar of the visits registered by the logged-in member
+// "٧:١٥ م" — the time of day the visit was registered (device time zone); empty if unknown
+const visitTime = (iso) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }) : '';
+};
+
 export default function FollowUp() {
   const { user, syncing, syncError } = useAuth();
   const { data } = useTables(['visits', 'families', 'buildings', 'streets', 'lookup_values']);
@@ -203,9 +209,13 @@ export default function FollowUp() {
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-navy"><Users className="w-5 h-5" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-bold text-navy truncate">أسرة {f?.family_name || '—'}</span>
-                        <span className="block text-xs text-gray-500 truncate">{[where(f), v.notes].filter(Boolean).join(' · ') || '—'}</span>
+                        <span className="block text-xs text-gray-500 truncate">{[where(f), lookupLabel(v.status_id), v.notes].filter(Boolean).join(' · ') || '—'}</span>
                       </span>
-                      <span className="shrink-0 text-xs text-green-700">✓ {lookupLabel(v.status_id) || 'تمت الزيارة'}</span>
+                      {visitTime(v.created_at) && (
+                        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-maroon px-3 py-1.5 text-sm font-bold text-white">
+                          <Clock className="h-4 w-4 text-gold" />{visitTime(v.created_at)}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

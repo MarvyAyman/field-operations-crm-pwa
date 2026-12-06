@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Save, Trash2, MapPin } from 'lucide-react';
+import { Save, Trash2 } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { createRow, updateRow, deleteRow } from '../db';
 import { useTables, newId, inputClass, diffPatch, lookupsFor, LOOKUP, today } from '../data.js';
 import { useBestPosition } from '../useBestPosition.js';
-import { hasLocation, mapsLink, isAutoMapsLink, shouldSavePosition } from '../location.js';
+import { mapsLink, isAutoMapsLink, shouldSavePosition } from '../location.js';
 import { PageHeader, Field, ErrorText, Loading, NotFound } from '../components/ui.jsx';
 
 // Record a visit (/family/:familyId/visit/add)  or  edit one (/visit/:visitId/edit)
@@ -23,7 +23,7 @@ export default function VisitForm() {
   const statuses = lookupsFor(data.lookup_values, LOOKUP.visitStatus);
 
   // while a NEW visit is being recorded, the phone looks for the building's GPS position in the background
-  const { best, info } = useBestPosition(!editing);
+  const { best } = useBestPosition(!editing && !location.state?.skipLocation);
   const building = data.buildings.find((b) => b.id === family?.building_id);
 
   const [edits, setEdits] = useState({});
@@ -117,27 +117,6 @@ export default function VisitForm() {
         <Field label="ملاحظات">
           <textarea rows={4} value={get('notes')} onChange={set('notes')} className={inputClass} />
         </Field>
-
-        {/* building location: found once, on the first visit to a building that has none yet */}
-        {!editing && onSite && building && !hasLocation(building) && (
-          info.phase === 'denied' || info.phase === 'unavailable' ? (
-            <p role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                <b>موقع هذه العمارة لم يُسجَّل بعد.</b>{' '}
-                {info.phase === 'denied'
-                  ? 'فعّل الموقع (GPS) واسمح للتطبيق باستخدامه، وسيُسجَّل موقع العمارة مرة واحدة فقط مع هذه الزيارة، ولن تحتاج لذلك مع باقي أسر نفس العمارة.'
-                  : 'تعذّر تحديد الموقع الآن. تأكد من تشغيل الموقع (GPS) ثم افتح الصفحة من جديد.'}{' '}
-                الزيارة ستُحفظ عادي في كل الأحوال.
-              </span>
-            </p>
-          ) : (
-            <p role="status" className="flex items-start gap-2 rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-              <span>سيُسجَّل موقع هذه العمارة تلقائيًا مع هذه الزيارة، مرة واحدة فقط.</span>
-            </p>
-          )
-        )}
 
         <ErrorText>{error}</ErrorText>
 
