@@ -18,9 +18,9 @@ export default function InstallBanner({ className = '' }) {
           <Download className="h-6 w-6 text-gold" />
         </span>
         <div className="min-w-0 flex-1 text-right">
-          <p className="font-bold">ثبّت التطبيق على هاتفك</p>
+          <p className="font-bold">تثبيت التطبيق على الهاتف</p>
           {mode === 'prompt' ? (
-            <p className="text-sm text-white/80">يفتح بسرعة من الشاشة الرئيسية، ويعمل بدون إنترنت.</p>
+            <p className="text-sm text-white/80">وصول مباشر من الشاشة الرئيسية وتسجيل الزيارات حتى بدون إنترنت.</p>
           ) : (
             <p className="text-sm text-white/80">
               اضغط زر المشاركة <Share className="mx-0.5 inline h-4 w-4 align-text-bottom text-gold" /> ثم اختر «إضافة إلى الشاشة الرئيسية».
