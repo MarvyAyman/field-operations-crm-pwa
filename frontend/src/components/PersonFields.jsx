@@ -1,11 +1,11 @@
-import { inputClass, lookupsFor, lookupLabel, LOOKUP, OTHER } from '../data.js';
+import { inputClass, lookupsFor, lookupLabel, LOOKUP, OTHER, today } from '../data.js';
 import { Plus, X } from 'lucide-react';
 import { Field } from './ui.jsx';
 
 // The person questions, shared by "head of the family" (add-family form) and "family member" (person form).
 //   get(key) / set(key) -> read / change a field.   lookups = all lookup_values.
 //   nameLabel : label of the name field.   showRelation : members only (the head is the head).
-export default function PersonFields({ get, set, lookups, nameLabel = 'الاسم *', namePlaceholder, showRelation = false, showContact = false, nameRef }) {
+export default function PersonFields({ get, set, lookups, nameLabel = 'الاسم *', namePlaceholder, showRelation = false, showContact = false, showCommunion = false, nameRef }) {
   const gender = get('gender');
   const relations = lookupsFor(lookups, LOOKUP.relation);
   const statuses = lookupsFor(lookups, LOOKUP.personStatus);
@@ -53,6 +53,40 @@ export default function PersonFields({ get, set, lookups, nameLabel = 'الاس�
       )}
       {statuses.length > 0 && select('status_id', 'الحالة', statuses)}
       {maritals.length > 0 && select('marital_status_id', 'الحالة الاجتماعية', maritals)}
+
+      {showCommunion && (
+        <div className="rounded-xl border-2 border-gold/40 bg-white p-4 shadow-sm">
+          <label className="flex cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              checked={Boolean(get('needs_communion'))}
+              onChange={(e) => set('needs_communion')({ target: { value: e.target.checked ? '1' : '' } })}
+              className="h-6 w-6 accent-maroon"
+            />
+            <span className="font-bold text-navy">يحتاج مناولة بالبيت</span>
+          </label>
+          <p className="mt-1 pr-9 text-xs text-gray-500">يظهر في صفحة «المتناولون». عند إلغاء العلامة ينتقل إلى المؤرشفين.</p>
+          {get('needs_communion') && (
+            <div className="mt-3 border-t pt-3">
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={Boolean(get('communion_today'))}
+                  onChange={(e) => set('communion_today')({ target: { value: e.target.checked ? '1' : '' } })}
+                  className="h-6 w-6 accent-maroon"
+                />
+                <span className="font-bold text-navy">ناولته بنفسي وأريد تسجيل المناولة</span>
+              </label>
+              {get('communion_today') && (
+                <div className="mt-3 pr-9">
+                  <span className="mb-1 block text-sm text-gray-600">تاريخ المناولة</span>
+                  <input type="date" value={get('communion_on') || today()} max={today()} onChange={set('communion_on')} className={inputClass} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <Field label="الوظيفة">
         <input type="text" value={get('job')} onChange={set('job')} className={inputClass} />

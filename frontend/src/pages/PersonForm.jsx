@@ -3,9 +3,10 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Save, Trash2, UserPlus, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { createRow, updateRow, deleteRow } from '../db';
-import { useTables, newId, diffPatch, nextPersonNo, personFieldsFromForm, personFormDefault } from '../data.js';
+import { useTables, newId, today, diffPatch, nextPersonNo, personFieldsFromForm, personFormDefault } from '../data.js';
 import { PageHeader, ErrorText, Loading, NotFound } from '../components/ui.jsx';
 import PersonFields from '../components/PersonFields.jsx';
+import { activeMemberOf, applyCommunionTick } from '../communion/membership.js';
 
 // Add a person to a family (/family/:familyId/person/add)  or  edit one (/person/:personId/edit)
 export default function PersonForm() {
@@ -13,7 +14,7 @@ export default function PersonForm() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, runSync } = useAuth();
-  const { data, loading } = useTables(['families', 'people', 'lookup_values']);
+  const { data, loading } = useTables(['families', 'people', 'lookup_values', 'communion_members', 'person_events']);
 
   const editing = Boolean(personId);
   const original = data.people.find((p) => p.id === personId);
@@ -26,7 +27,13 @@ export default function PersonForm() {
   const [notice, setNotice] = useState('');
   const nameRef = useRef(null);
 
-  const get = (key) => (key in edits ? edits[key] : personFormDefault(original, key));
+  const canCommunion = user?.role !== 'caller';   // the call-center role does not get this data
+  const isListed = Boolean(activeMemberOf(data.communion_members, personId));
+  const get = (key) => {
+    if (key in edits) return edits[key];
+    if (key === 'needs_communion') return isListed ? '1' : '';
+    return personFormDefault(original, key);
+  };
   const set = (key) => (e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }));
 
   const members = data.people.filter((p) => p.family_id === familyId);
@@ -59,11 +66,19 @@ export default function PersonForm() {
         const relLabel = data.lookup_values.find((l) => l.id === fields.relation_id)?.label;
         const isHead = relLabel === 'رب الأسرة' || String(original.person_no).trim() === '1';
         if (isHead && family.family_name !== fields.full_name) await updateRow('families', familyId, { family_name: fields.full_name });
+        if (canCommunion && ('needs_communion' in edits || edits.communion_today)) {
+          const wanted = Boolean(get('needs_communion'));
+          await applyCommunionTick({ personId, wanted, members: data.communion_members, churchId: user?.church_id, events: data.person_events, recordOn: edits.communion_today ? (edits.communion_on || today()) : null });
+        }
       } else {
         const now = new Date().toISOString();
+        const newPersonId = newId();
         await createRow('people', {
-          id: newId(), church_id: user?.church_id ?? null, family_id: familyId, person_no: nextPersonNo(data.people, familyId), ...fields, created_at: now, updated_at: now,
+          id: newPersonId, church_id: user?.church_id ?? null, family_id: familyId, person_no: nextPersonNo(data.people, familyId), ...fields, created_at: now, updated_at: now,
         });
+        if (canCommunion && edits.needs_communion) {
+          await applyCommunionTick({ personId: newPersonId, wanted: true, members: [], churchId: user?.church_id, recordOn: edits.communion_today ? (edits.communion_on || today()) : null });
+        }
       }
       runSync();
       if (after === 'more') {
@@ -113,7 +128,7 @@ export default function PersonForm() {
           </p>
         )}
 
-        <PersonFields get={get} set={set} lookups={data.lookup_values} showRelation showContact nameRef={nameRef} />
+        <PersonFields get={get} set={set} lookups={data.lookup_values} showRelation showContact showCommunion={canCommunion} nameRef={nameRef} />
 
         <ErrorText>{error}</ErrorText>
 
