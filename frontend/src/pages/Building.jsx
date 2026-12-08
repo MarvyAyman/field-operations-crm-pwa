@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Pencil, MapPin } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
-import { deleteRow } from '../db';
+import { deleteRow, deleteTree } from '../db';
+import DeleteTreeSheet from '../components/DeleteTreeSheet.jsx';
 import { useTables, buildingLabel, lastVisitByFamily, placeCrumbs } from '../data.js';
 import { PageHeader, ListLink, Loading, NotFound, PendingBadge, TickBox, SelectToggle } from '../components/ui.jsx';
 import SelectionBar from '../components/SelectionBar.jsx';
@@ -13,8 +14,9 @@ import { useSelection, arNum } from '../useSelection.js';
 export default function Building() {
   const { buildingId } = useParams();
   const navigate = useNavigate();
-  const { runSync } = useAuth();
-  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families', 'visits']);
+  const { runSync, user } = useAuth();
+  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families', 'people', 'visits']);
+  const [wiping, setWiping] = useState(false);
 
   const building = data.buildings.find((b) => b.id === buildingId);
   const street = data.streets.find((s) => s.id === building?.street_id);
@@ -42,7 +44,10 @@ export default function Building() {
 
   const handleDelete = async () => {
     if (families.length > 0) {
-      window.alert('لا يمكن حذف مبنى به أسر. انقل الأسر أو احذفها أولاً.');
+      if (user?.delete_mode) { setWiping(true); return; }
+      window.alert(user?.can_delete_locations
+        ? 'لا يمكن حذف مبنى به أسر. فعّل «وضع الحذف» من قائمة حسابي أولًا، أو انقل الأسر أو احذفها.'
+        : 'لا يمكن حذف مبنى به أسر. انقل الأسر أو احذفها أولاً.');
       return;
     }
     if (!window.confirm('حذف هذا المبنى؟')) return;
@@ -126,6 +131,15 @@ export default function Building() {
           </button>
         )}
       </div>
+      {wiping && (
+        <DeleteTreeSheet
+          title={`حذف ${buildingLabel(building)}؟`}
+          lines={[`${arNum(families.length)} أسرة`, `${arNum(data.people.filter((p) => !p.deleted_at && families.some((f) => f.id === p.family_id)).length)} فرد`, 'المبنى نفسه']}
+          confirmLabel="حذف المبنى وكل ما فيه"
+          onClose={() => setWiping(false)}
+          onConfirm={async () => { await deleteTree('buildings', buildingId); runSync(); navigate(street ? `/street/${street.id}` : '/', { replace: true }); }}
+        />
+      )}
       {sel.on && (
         <SelectionBar
           count={sel.ids.size}

@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
-import { updateRow, deleteRow } from '../db';
+import { updateRow, deleteTree } from '../db';
 import { useTables, areaLabel, searchKey } from '../data.js';
 import { PageHeader, ListLink, Loading, NotFound } from '../components/ui.jsx';
 
@@ -15,7 +15,15 @@ function StreetSheet({ street, siblings, onDone }) {
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const inputRef = useRef(null);
-  const { runSync } = useAuth();
+  const { runSync, user } = useAuth();
+  const { data } = useTables(['buildings', 'families', 'people']);
+  const [sure, setSure] = useState(false);
+  const wipe = street.buildingCount > 0; // deleting with everything inside (admins with the delete power only)
+  const peopleCount = wipe ? (() => {
+    const bs = new Set(data.buildings.filter((b) => b.street_id === street.id && !b.deleted_at).map((b) => b.id));
+    const fs = new Set(data.families.filter((f) => bs.has(f.building_id) && !f.deleted_at).map((f) => f.id));
+    return data.people.filter((p) => !p.deleted_at && fs.has(p.family_id)).length;
+  })() : 0;
   useEffect(() => { const t = setTimeout(() => inputRef.current?.focus(), 260); return () => clearTimeout(t); }, []);
 
   const save = async (close) => {
@@ -25,14 +33,25 @@ function StreetSheet({ street, siblings, onDone }) {
     if (clean !== street.name) { await updateRow('streets', street.id, { name: clean }); runSync(); }
     close();
   };
-  const remove = async (close) => { await deleteRow('streets', street.id); runSync(); close(); };
+  const remove = async (close) => { await deleteTree('streets', street.id); runSync(); close(); };
 
   return (
     <BottomSheet title={confirming ? `حذف شارع ${street.name}؟` : 'تعديل الشارع'} onClose={onDone}>
       {(close) => confirming ? (
         <div className="space-y-2 pb-1">
-          <p className="text-center text-sm text-gray-500">لا يمكن التراجع عن الحذف.</p>
-          <button type="button" onClick={() => remove(close)} className="w-full rounded-xl bg-red-600 p-4 font-bold text-white">حذف الشارع</button>
+          {wipe ? (
+            <>
+              <div className="rounded-2xl bg-red-50 p-4 text-right text-red-700">
+                <p className="font-bold">سيتم حذف كل ما يلي:</p>
+                <ul className="list-disc pr-5 text-sm"><li>{ar(street.buildingCount)} مبنى</li><li>{ar(street.familyCount)} أسرة</li><li>{ar(peopleCount)} فرد</li><li>الشارع نفسه</li></ul>
+              </div>
+              <label className="flex items-center gap-3 rounded-xl border border-gray-200 p-3">
+                <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="h-5 w-5 accent-red-600" />
+                <span className="text-sm font-bold text-navy">أفهم أنه لا يمكن التراجع عن الحذف</span>
+              </label>
+            </>
+          ) : <p className="text-center text-sm text-gray-500">لا يمكن التراجع عن الحذف.</p>}
+          <button type="button" disabled={wipe && !sure} onClick={() => remove(close)} className="w-full rounded-xl bg-red-600 p-4 font-bold text-white disabled:opacity-40">{wipe ? 'حذف الشارع وكل ما فيه' : 'حذف الشارع'}</button>
           <button type="button" onClick={() => setConfirming(false)} className="w-full rounded-xl bg-gray-100 p-4 font-bold text-navy">رجوع</button>
         </div>
       ) : (
@@ -50,13 +69,13 @@ function StreetSheet({ street, siblings, onDone }) {
           </label>
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button type="submit" className="w-full rounded-xl bg-maroon p-4 font-bold text-white">حفظ</button>
-          {street.buildingCount > 0 ? (
+          {street.buildingCount > 0 && !user?.delete_mode ? (
             <p className="rounded-xl bg-gray-50 p-3 text-center text-sm text-gray-500">
-              لا يمكن حذف الشارع لأن فيه {ar(street.buildingCount)} مبنى. انقل المباني أو احذفيها أولًا.
+              لا يمكن حذف الشارع لأن فيه {ar(street.buildingCount)} مبنى. {user?.can_delete_locations ? 'فعّل «وضع الحذف» من قائمة حسابي لحذفه بكل ما فيه، أو انقل المباني أولًا.' : 'انقل المباني أو احذفها أولًا.'}
             </p>
           ) : (
             <button type="button" onClick={() => setConfirming(true)} className="flex w-full items-center justify-center gap-2 rounded-xl p-3 font-bold text-red-600">
-              <Trash2 className="w-5 h-5" /> حذف الشارع
+              <Trash2 className="w-5 h-5" /> {wipe ? 'حذف الشارع بكل ما فيه' : 'حذف الشارع'}
             </button>
           )}
         </form>

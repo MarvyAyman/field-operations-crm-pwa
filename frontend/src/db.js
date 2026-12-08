@@ -210,6 +210,23 @@ export async function deleteRow(table, id) {
   notifyChange(table, 'people', 'visits', 'family_phones');
 }
 
+// Delete a building (with every family and person in it) or a street (with all its buildings). Children go first,
+// so the outbox sends them in an order the server accepts. Only the UI of an admin with the delete power calls this.
+export async function deleteTree(table, id) {
+  const db = await getDB();
+  const live = async (name) => (await db.getAll(name)).filter((r) => !r.deleted_at);
+  const buildingIds = table === 'streets' ? (await live('buildings')).filter((b) => b.street_id === id).map((b) => b.id) : [id];
+  for (const bid of table === 'buildings' || table === 'streets' ? buildingIds : []) {
+    const fams = (await live('families')).filter((f) => f.building_id === bid);
+    for (const f of fams) {
+      for (const p of (await live('people')).filter((x) => x.family_id === f.id)) await deleteRow('people', p.id);
+      await deleteRow('families', f.id);
+    }
+    if (table === 'streets') await deleteRow('buildings', bid);
+  }
+  await deleteRow(table, id);
+}
+
 // ---------------------------------------------------------------
 // Outbox reading / bookkeeping (used by sync.js and the UI)
 // ---------------------------------------------------------------

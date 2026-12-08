@@ -25,7 +25,7 @@ from .serializers import (
     FamilySerializer, PersonSerializer, FamilyPhoneSerializer, FamilyInternalNoteSerializer,
     VisitSerializer, LookupValueSerializer, PersonEventSerializer, CommunionMemberSerializer, AppointmentSerializer
 )
-from .permissions import IsAdminRole, IsServantOrAdmin, IsStaffMember, get_active_member
+from .permissions import IsAdminRole, IsServantOrAdmin, IsStaffMember, get_active_member, can_delete_locations
 
 
 def _user_payload(user, member):
@@ -36,6 +36,8 @@ def _user_payload(user, member):
         'email': user.email,
         'name': (member.full_name or '').strip() or user.first_name or user.username,
         'role': member.role,
+        'can_delete_locations': bool(member.role == 'admin' and member.can_delete_locations),
+        'delete_mode': bool(member.role == 'admin' and member.can_delete_locations and member.delete_mode),
         'church_id': str(member.church_id) if member.church_id else None,
         # the church's own branding (empty = the app's default name and logo)
         'church': {
@@ -156,6 +158,18 @@ def current_user(request):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+def set_delete_mode(request):
+    """The admin's own switch for the delete-streets/buildings power (only if it was granted to them)."""
+    member = get_active_member(request.user)
+    if member is None or member.role != 'admin' or not member.can_delete_locations:
+        return Response({'error': 'غير مصرح'}, status=403)
+    member.delete_mode = bool(request.data.get('on'))
+    member.save(update_fields=['delete_mode'])
+    return Response(_user_payload(request.user, member))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
 def logout_view(request):
     """Delete the auth token."""
     Token.objects.filter(user=request.user).delete()
@@ -244,6 +258,14 @@ class OfflineWritableMixin:
         return Response(status=204)
 
 
+def _cascade_building(building, now):
+    """Soft-delete a building's families and their people (updated_at bumped so every device picks it up)."""
+    fam_ids = list(Family.objects.filter(building_id=building.id, deleted_at__isnull=True).values_list('id', flat=True))
+    Person.objects.filter(family_id__in=fam_ids, deleted_at__isnull=True).update(deleted_at=now, updated_at=now)
+    Family.objects.filter(id__in=fam_ids).update(deleted_at=now, updated_at=now)
+    Building.objects.filter(id=building.id).update(deleted_at=now, updated_at=now)
+
+
 class AreaViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
     # writable: the family form can add a new area / a church the families moved to
     queryset = Area.objects.filter(deleted_at__isnull=True)
@@ -257,6 +279,18 @@ class StreetViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
     serializer_class = StreetSerializer
     permission_classes = [IsServantOrAdmin]
     parent_fields = {'area_id': Area}
+
+    def destroy(self, request, *args, **kwargs):
+        street = self.get_object()
+        member = get_active_member(request.user)
+        buildings = Building.objects.filter(street_id=street.id, deleted_at__isnull=True)
+        if buildings.exists():
+            if not can_delete_locations(member):
+                return Response({'error': 'لا يمكن حذف شارع به مبانٍ'}, status=403)
+            now = timezone.now()
+            for b in buildings:
+                _cascade_building(b, now)
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=False, methods=['get'], url_path='by-area/(?P<area_id>[^/.]+)')
     def by_area(self, request, area_id=None):
@@ -275,6 +309,14 @@ class BuildingViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
     serializer_class = BuildingSerializer
     permission_classes = [IsServantOrAdmin]
     parent_fields = {'street_id': Street}
+
+    def destroy(self, request, *args, **kwargs):
+        building = self.get_object()
+        if Family.objects.filter(building_id=building.id, deleted_at__isnull=True).exists():
+            if not can_delete_locations(get_active_member(request.user)):
+                return Response({'error': 'لا يمكن حذف مبنى به أسر'}, status=403)
+            _cascade_building(building, timezone.now())
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=False, methods=['get'], url_path='by-street/(?P<street_id>[^/.]+)')
     def by_street(self, request, street_id=None):

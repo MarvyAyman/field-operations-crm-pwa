@@ -21,6 +21,8 @@ class Member(models.Model):
     full_name = models.TextField(blank=True, null=True)  # shown as "visited by"
     role = models.TextField(blank=True, null=True)  # admin, servant, viewer
     active = models.BooleanField(blank=True, null=True)
+    can_delete_locations = models.BooleanField(default=False)  # granted (in Supabase) to a few admins only
+    delete_mode = models.BooleanField(default=False)           # the admin's own on/off switch for that power
     created_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(blank=True, null=True)
 

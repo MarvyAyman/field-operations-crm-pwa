@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LogOut, Minus, Plus } from 'lucide-react';
+import { LogOut, Minus, Plus, ShieldAlert } from 'lucide-react';
 import BottomSheet from './BottomSheet.jsx';
 import PriestAvatar from './PriestAvatar.jsx';
 import { useAuth } from '../auth.jsx';
@@ -7,7 +7,9 @@ import { FONT_LEVELS, getFontLevel, setFontLevel } from '../fontSize.js';
 
 // The account menu: who is signed in, text size, sign out
 export default function AccountSheet({ onClose, onLogout }) {
-  const { user } = useAuth();
+  const { user, setDeleteMode } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const toggleDelete = async () => { setBusy(true); try { await setDeleteMode(!user.delete_mode); } catch { window.alert('تعذّر تغيير الإعداد. تأكد من اتصالك بالإنترنت.'); } setBusy(false); };
   const [level, setLevel] = useState(getFontLevel);
   const change = (d) => setLevel(setFontLevel(level + d));
 
@@ -34,6 +36,25 @@ export default function AccountSheet({ onClose, onLogout }) {
               <button type="button" onClick={() => change(-1)} disabled={level === 0} aria-label="تصغير الخط" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white shadow-sm disabled:opacity-40"><Minus className="w-5 h-5" /></button>
             </div>
           </div>
+
+          {user?.can_delete_locations && (
+            <div>
+              <p className="mb-2 font-bold text-navy">صلاحيات المسؤول</p>
+              <button
+                type="button" role="switch" aria-checked={!!user.delete_mode} disabled={busy} onClick={toggleDelete}
+                className={`flex w-full items-center gap-3 rounded-2xl p-3 text-right ${user.delete_mode ? 'bg-red-50 ring-1 ring-red-200' : 'bg-gray-50'}`}
+              >
+                <ShieldAlert className={`h-6 w-6 shrink-0 ${user.delete_mode ? 'text-red-600' : 'text-gray-400'}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold text-navy">وضع حذف الشوارع والمباني</span>
+                  <span className="block text-sm text-gray-500">{user.delete_mode ? 'مفعّل: يمكنك حذف شارع أو مبنى بكل ما فيه من أسر' : 'متوقف: لا يمكن حذف شارع أو مبنى به أسر'}</span>
+                </span>
+                <span className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${user.delete_mode ? 'bg-red-600' : 'bg-gray-300'}`}>
+                  <span className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${user.delete_mode ? '-translate-x-5' : ''}`} />
+                </span>
+              </button>
+            </div>
+          )}
 
           <button type="button" onClick={() => { close(); setTimeout(onLogout, 260); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-50 p-4 font-bold text-red-600">
             <LogOut className="w-5 h-5" /> تسجيل الخروج

@@ -22,6 +22,7 @@ urlpatterns = [
     path('auth/supabase/', views.supabase_login, name='supabase_login'),
     path('auth/me/', views.current_user, name='current_user'),
     path('auth/logout/', views.logout_view, name='logout'),
+    path('auth/delete-mode/', views.set_delete_mode, name='delete_mode'),
 
     # Data
     path('sync/', views.sync_data, name='sync_data'),

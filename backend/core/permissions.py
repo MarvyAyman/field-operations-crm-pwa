@@ -9,6 +9,11 @@ def get_active_member(user):
     return Member.objects.filter(email__iexact=user.email, active=True).first()
 
 
+def can_delete_locations(member):
+    """An admin who was granted the power AND switched it on: may delete streets / buildings that still have families."""
+    return bool(member and member.role == 'admin' and member.can_delete_locations and member.delete_mode)
+
+
 class IsAdminRole(BasePermission):
     """Only members with role='admin' can access."""
     def has_permission(self, request, view):

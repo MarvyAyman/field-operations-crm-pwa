@@ -154,6 +154,13 @@ export function AuthProvider({ children }) {
     return () => data.subscription.unsubscribe();
   }, [loginWithSupabase]);
 
+  // the admin's own on/off switch for the "delete streets / buildings with families" power
+  const setDeleteMode = async (on) => {
+    const res = await API.post('/auth/delete-mode/', { on });
+    saveUser(res.data);
+    setUser(res.data);
+  };
+
   const logout = async () => {
     const token = getToken();
     await logoutLocal();
@@ -172,7 +179,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, logout, syncing, syncError, syncVersion, runSync, signingIn, loginError }}
+      value={{ user, setDeleteMode, logout, syncing, syncError, syncVersion, runSync, signingIn, loginError }}
     >
       {children}
     </AuthContext.Provider>
