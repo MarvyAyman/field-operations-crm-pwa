@@ -5,7 +5,7 @@ import PersonFields from '../components/PersonFields.jsx';
 import { Field, ErrorText } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
 import { createRow, updateRow } from '../db';
-import { inputClass, lookupLabel, newId, personFieldsFromForm, personFormDefault, searchKey, OTHER } from '../data.js';
+import { inputClass, lookupLabel, newId, personFieldsFromForm, personFormDefault, searchKey, addressLookup, OTHER } from '../data.js';
 
 const TAB = 'px-4 py-2 rounded-full text-sm font-bold border';
 
@@ -21,7 +21,8 @@ export default function AddConfessorSheet({ data, priests, onClose }) {
   const [picked, setPicked] = useState(null);
   const [priestId, setPriestId] = useState('');
   const families = useMemo(() => new Map(data.families.map((f) => [f.id, f])), [data.families]);
-  const index = useMemo(() => data.people.filter((p) => !p.deleted_at).map((p) => ({ p, key: searchKey(`${p.full_name} ${families.get(p.family_id)?.family_name || ''}`) })), [data.people, families]);
+  const addressOf = useMemo(() => addressLookup(data), [data.families, data.buildings, data.streets, data.areas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const index = useMemo(() => data.people.filter((p) => !p.deleted_at).map((p) => ({ p, key: searchKey(`${p.full_name} ${families.get(p.family_id)?.family_name || ''} ${addressOf(p.family_id)}`) })), [data.people, families, addressOf]);
   const needle = searchKey(q);
   const matches = needle.length < 2 ? [] : index.filter((x) => x.key.includes(needle)).slice(0, 20);
 
@@ -73,7 +74,7 @@ export default function AddConfessorSheet({ data, priests, onClose }) {
                   {matches.map(({ p }) => (
                     <li key={p.id}>
                       <button type="button" onClick={() => { setPicked(p); setPriestId(p.confessor_id || ''); }} className="w-full text-right p-3 flex items-center justify-between">
-                        <span><span className="font-bold text-navy">{p.full_name}</span><span className="block text-xs text-gray-500">{families.get(p.family_id)?.family_name || 'بدون أسرة'}</span></span>
+                        <span><span className="font-bold text-navy">{p.full_name}</span><span className="block text-xs text-gray-500">{addressOf(p.family_id) || (families.has(p.family_id) ? 'بدون عنوان' : 'بدون أسرة')}</span></span>
                         {p.confessor_id && <span className="text-xs text-green-700">له أب اعتراف</span>}
                       </button>
                     </li>

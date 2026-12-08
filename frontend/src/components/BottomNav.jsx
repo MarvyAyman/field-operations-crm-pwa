@@ -25,7 +25,7 @@ function Item({ to, onClick, icon: Icon, label, active }) {
     : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
 
-// Bottom navigation: الرئيسية | المتناولون | بحث | زياراتي | سجل الاعتراف  (RTL: الرئيسية on the right)
+// Bottom navigation: الرئيسية | المتناولون | بحث | مواعيدي | سجل الاعتراف  (RTL: الرئيسية on the right)
 export default function BottomNav() {
   const { user, syncVersion } = useAuth();
   const { pathname } = useLocation();
@@ -55,7 +55,7 @@ export default function BottomNav() {
         </span>
         <span>بحث</span>
       </button>
-      <Item to="/follow-up" icon={ClipboardCheck} label="زياراتي" active={pathname === '/follow-up'} />
+      <Item to="/follow-up" icon={ClipboardCheck} label="مواعيدي" active={pathname === '/follow-up'} />
       <Item to="/my-children" icon={Users} label="سجل الاعتراف" active={pathname.startsWith('/my-children')} />
       </div>
     </nav>

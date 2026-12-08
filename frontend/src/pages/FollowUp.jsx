@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Check, Users, X, Clock } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Check, X, Clock, Plus, Pencil, CalendarRange } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { useAuth } from '../auth.jsx';
-import { useTables } from '../data.js';
+import { useTables, addressLookup } from '../data.js';
+import { updateRow } from '../db';
+import RecordSheet from '../confession/RecordSheet.jsx';
+import { KINDS, KIND_ORDER, groupByDay, timeLabel } from '../agenda/appointments.js';
 
 const WEEK = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة']; // the week starts on Saturday
 const pad = (n) => String(n).padStart(2, '0');
@@ -40,15 +43,22 @@ const visitTime = (iso) => {
 };
 
 export default function FollowUp() {
-  const { user, syncing, syncError } = useAuth();
-  const { data } = useTables(['visits', 'families', 'buildings', 'streets', 'lookup_values']);
+  const { user, runSync } = useAuth();
+  const { data } = useTables(['visits', 'families', 'buildings', 'streets', 'areas', 'lookup_values', 'appointments']);
+  const navigate = useNavigate();
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+  const location = useLocation();
   const now = new Date();
   const todayIso = iso(now.getFullYear(), now.getMonth(), now.getDate());
-  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
-  const [picked, setPicked] = useState(null); // 'YYYY-MM-DD'
+  const cameFrom = location.state?.day || null; // after saving an appointment the form sends us back to its day
+  const [cursor, setCursor] = useState(() => (cameFrom ? { y: +cameFrom.slice(0, 4), m: +cameFrom.slice(5, 7) - 1 } : { y: now.getFullYear(), m: now.getMonth() }));
+  const [picked, setPicked] = useState(cameFrom); // 'YYYY-MM-DD'
+  const [filter, setFilter] = useState('all');   // all / visit / meeting / communion
+  const [recording, setRecording] = useState(null); // the communion appointment being recorded
   const [kind, setKind] = useState('month');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [showRange, setShowRange] = useState(false); // the "فترة مخصصة" dates
   const custom = !!(from || to);
   const range = custom ? customRange(from, to) : periodRange(kind, now);
 
@@ -65,8 +75,11 @@ export default function FollowUp() {
     return map;
   }, [data.visits, user?.id]);
 
+  // my planned visits / meetings / communions, by day
+  const apptByDay = useMemo(() => groupByDay(data.appointments), [data.appointments]);
+
   // my visits in the chosen period: distinct families + total visits
-  const totals = useMemo(() => {
+  const totals = (() => {
     const fams = new Set();
     let visits = 0;
     for (const [day, list] of byDay) {
@@ -74,14 +87,19 @@ export default function FollowUp() {
       visits += list.length;
       list.forEach((v) => fams.add(v.family_id));
     }
-    return { families: fams.size, visits };
-  }, [byDay, range.from, range.to]);
+    let appts = 0;
+    for (const [day, list] of apptByDay) if (day >= range.from && day <= range.to) appts += list.length;
+    return { families: fams.size, visits, appts };
+  })();
 
   const { y, m } = cursor;
   const offset = (new Date(y, m, 1).getDay() + 1) % 7; // Saturday = 0
   const days = new Date(y, m + 1, 0).getDate();
-  const cells = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
-  while (cells.length % 7) cells.push(null);
+  // the grid also shows the last days of the previous month and the first of the next (greyed)
+  const cells = [];
+  for (let i = 0; i < offset; i += 1) { const dt = new Date(y, m, i - offset + 1); cells.push({ key: iso(dt.getFullYear(), dt.getMonth(), dt.getDate()), d: dt.getDate(), out: true }); }
+  for (let d = 1; d <= days; d += 1) cells.push({ key: iso(y, m, d), d, out: false });
+  for (let d = 1; cells.length % 7; d += 1) { const dt = new Date(y, m + 1, d); cells.push({ key: iso(dt.getFullYear(), dt.getMonth(), dt.getDate()), d: dt.getDate(), out: true }); }
   const rows = cells.length / 7;
   const move = (delta) => setCursor(({ y: cy, m: cm }) => { const d = new Date(cy, cm + delta, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
 
@@ -95,84 +113,111 @@ export default function FollowUp() {
     return [s?.name, b?.house_no && `مبنى ${b.house_no}`].filter(Boolean).join(' · ');
   };
 
-  const pickedVisits = picked ? byDay.get(picked) || [] : [];
+  const addressOf = useMemo(() => addressLookup(data), [data.families, data.buildings, data.streets, data.areas]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a planned visit counts as done once I registered a visit to that family on that day
+  const visitedKeys = useMemo(() => {
+    const set = new Set();
+    for (const [day, list] of byDay) list.forEach((v) => set.add(`${v.family_id}|${day}`));
+    return set;
+  }, [byDay]);
+  const isDone = (a) => a.status === 'done' || (a.kind === 'visit' && visitedKeys.has(`${a.family_id}|${a.starts_on}`));
+
+  // the planned ones follow the type filters; the visits I registered that day have their own filter and section
+  const dayVisits = picked ? byDay.get(picked) || [] : [];
+  const f = filter === 'done' && dayVisits.length === 0 ? 'all' : filter; // the registered-visits chip only exists on a day that has some
+  // a planned visit I registered turns into a registered visit (shown in its own section), it doesn't stay in the list
+  const dayAppts = (picked ? apptByDay.get(picked) || [] : []).filter((a) => !(a.kind === 'visit' && isDone(a)));
+  const pickedAppts = dayAppts.filter((a) => f === 'all' || a.kind === f);
+  const pickedVisits = f === 'all' || f === 'done' ? dayVisits : [];
+  const addUrl = (day) => `/agenda/new?date=${day}${KIND_ORDER.includes(f) ? `&kind=${f}` : ''}`;
+  const markDone = (a, done) => updateRow('appointments', a.id, { status: done ? 'done' : 'planned', done_at: done ? new Date().toISOString() : null }).then(() => runSync());
+  const apptCount = dayAppts.length + dayVisits.length;
   const [py, pm, pd] = picked ? picked.split('-').map(Number) : [];
 
   return (
     <div className="flex flex-col min-h-dvh pb-28 overflow-x-hidden">
       <header className="bg-navy text-white p-4 pb-5 rounded-b-2xl shadow-md border-b-4 border-gold">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-          <h1 className="min-w-0 text-2xl font-bold">تتبع الزيارات</h1>
-          <span className="flex shrink-0 items-center gap-2 rounded-full border border-white/30 px-3 py-1.5 text-xs">
-            <span className={`h-2 w-2 rounded-full ${syncError ? 'bg-red-400' : syncing ? 'bg-amber-300' : 'bg-green-400'}`} />
-            {syncError ? 'غير متزامن' : syncing ? 'جارٍ المزامنة' : 'متزامن'}
-          </span>
+          <h1 className="min-w-0 text-2xl font-bold">مواعيدي</h1>
+          <button
+            type="button" onClick={() => navigate(addUrl(picked || todayIso), { state: { from: picked } })}
+            className="flex shrink-0 items-center gap-1.5 rounded-xl border border-gold bg-maroon px-4 py-2 text-sm font-bold text-white"
+          >
+            <Plus className="h-4 w-4 text-gold" strokeWidth={3} />موعد
+          </button>
         </div>
-        <p className="mt-2 text-sm text-white/80">اختر يومًا لعرض الزيارات</p>
+        <p className="mt-2 text-sm text-white/80">اختر يومًا لعرض المواعيد والزيارات</p>
       </header>
 
-      <main className="flex min-w-0 flex-1 flex-col p-4 gap-3">
-        <div role="tablist" className="flex rounded-2xl bg-gray-200/60 p-1 text-sm">
-          {TABS.map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={!custom && kind === k} onClick={() => { setKind(k); setFrom(''); setTo(''); }} className={`min-w-0 flex-1 rounded-xl px-1.5 py-2 font-bold leading-tight ${!custom && kind === k ? 'bg-maroon text-white' : 'text-gray-500'}`}>{l}</button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <label className="flex min-w-[9.5rem] flex-1 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
-            <span className="text-gray-500">من</span>
-            <input type="date" aria-label="من تاريخ" value={from} onChange={(e) => setFrom(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-bold text-navy" />
-          </label>
-          <label className="flex min-w-[9.5rem] flex-1 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
-            <span className="text-gray-500">إلى</span>
-            <input type="date" aria-label="إلى تاريخ" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-bold text-navy" />
-          </label>
-          {custom && (
-            <button type="button" onClick={() => { setFrom(''); setTo(''); }} aria-label="مسح المدة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-gray-200 text-gray-500"><X className="w-5 h-5" /></button>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-gold bg-maroon p-4 text-white shadow-md">
-          <p className="text-white/80 text-sm">{range.label}</p>
-          <div className="mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-            <p className="flex items-baseline gap-2"><span data-visited className="text-4xl font-bold">{ar(totals.families)}</span><span className="text-sm text-white/80">أسرة تمت زيارتها</span></p>
-            <p data-visits className="min-w-0 text-sm text-white/80">إجمالي الزيارات: <span className="font-bold text-white">{ar(totals.visits)}</span></p>
+      <main className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+        <div className="flex items-stretch gap-2">
+          <div role="tablist" className="flex min-w-0 flex-1 rounded-2xl bg-gray-200/60 p-1 text-[13px]">
+            {TABS.map(([k, l]) => (
+              <button key={k} type="button" role="tab" aria-selected={!custom && kind === k} onClick={() => { setKind(k); setFrom(''); setTo(''); setShowRange(false); }} className={`min-w-0 flex-1 whitespace-nowrap rounded-xl px-1 py-2 font-bold leading-tight ${!custom && kind === k ? 'bg-maroon text-white' : 'text-gray-500'}`}>{l}</button>
+            ))}
           </div>
+          <button
+            type="button" aria-pressed={showRange || custom} onClick={() => setShowRange((v) => !v)}
+            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-2xl px-2.5 text-xs font-bold ${showRange || custom ? 'bg-maroon text-white' : 'bg-gray-200/60 text-gray-500'}`}
+          >
+            <CalendarRange className="h-4 w-4" />فترة مخصصة
+          </button>
         </div>
+
+        {(showRange || custom) && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <label className="flex min-w-[9.5rem] flex-1 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
+              <span className="text-gray-500">من</span>
+              <input type="date" aria-label="من تاريخ" value={from} onChange={(e) => setFrom(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-bold text-navy" />
+            </label>
+            <label className="flex min-w-[9.5rem] flex-1 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
+              <span className="text-gray-500">إلى</span>
+              <input type="date" aria-label="إلى تاريخ" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-bold text-navy" />
+            </label>
+            {custom && (
+              <button type="button" onClick={() => { setFrom(''); setTo(''); }} aria-label="مسح المدة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-gray-200 text-gray-500"><X className="w-5 h-5" /></button>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center justify-between">
-          <button type="button" onClick={() => move(-1)} aria-label="الشهر السابق" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm border border-gray-200">
+          <button type="button" onClick={() => move(-1)} aria-label="الشهر السابق" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm">
             <ChevronRight className="w-5 h-5" />
           </button>
-          <h2 className="min-w-0 text-center text-xl font-bold text-navy">{monthName(y, m)}</h2>
-          <button type="button" onClick={() => move(1)} aria-label="الشهر التالي" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm border border-gray-200">
+          <h2 className="min-w-0 text-center text-2xl font-bold text-navy">{monthName(y, m)}</h2>
+          <button type="button" onClick={() => move(1)} aria-label="الشهر التالي" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm">
             <ChevronLeft className="w-5 h-5" />
           </button>
         </div>
 
         <div className="flex min-h-[22rem] min-w-0 flex-1 flex-col rounded-2xl border border-gray-200 bg-white p-2 shadow-sm">
-          <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] pb-2 text-center text-[11px] text-gray-500 border-b border-gray-100">
+          <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] border-b border-gray-100 pb-2 text-center text-[11px] text-gray-500">
             {WEEK.map((w) => <span key={w}>{w}</span>)}
           </div>
           <div className="grid flex-1 grid-cols-[repeat(7,minmax(0,1fr))] pt-1" style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
-            {cells.map((d, i) => {
-              if (!d) return <span key={`e${i}`} />;
-              const key = iso(y, m, d);
-              const has = byDay.has(key);
-              const selected = picked === key;
+            {cells.map(({ key, d, out }) => {
+              const hasVisit = byDay.has(key);
+              const hasAppt = apptByDay.has(key);
+              const isToday = key === todayIso;
+              const [cy, cm] = key.split('-').map(Number);
               return (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setPicked(key)}
-                  aria-label={`${dayTitle(y, m, d)}${has ? ' — فيه زيارات' : ''}`}
-                  className={`m-0.5 flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-base font-bold ${
-                    selected ? 'bg-maroon text-white ring-2 ring-gold' : key === todayIso ? 'text-maroon ring-1 ring-maroon/40' : 'text-navy'
-                  }`}
+                  aria-label={`${dayTitle(cy, cm - 1, d)}${hasAppt ? ' — فيه مواعيد' : ''}${hasVisit ? ' — فيه زيارات' : ''}`}
+                  className="m-0.5 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-lg font-bold"
                 >
-                  <span>{ar(d)}</span>
-                  <span className={`flex h-4 w-4 items-center justify-center rounded-full ${has ? (selected ? 'bg-white/30' : 'bg-gold/30') : ''}`}>
-                    {has && <Check data-tick className="h-2.5 w-2.5" strokeWidth={3.5} />}
+                  <span className={`flex h-9 w-9 items-center justify-center rounded-full ${isToday ? 'bg-maroon text-white' : out ? 'text-gray-300' : 'text-navy'}`}>{ar(d)}</span>
+                  <span className="flex h-4 items-center justify-center gap-0.5">
+                    {hasVisit && (
+                      <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ${out ? 'bg-gold/15' : 'bg-gold/30'}`}>
+                        <Check data-tick className="h-2.5 w-2.5" strokeWidth={3.5} />
+                      </span>
+                    )}
+                    {KIND_ORDER.filter((k) => apptByDay.get(key)?.some((a) => a.kind === k && !(k === 'visit' && isDone(a)))).map((k) => (
+                      <span key={k} data-dot={k} className={`h-1.5 w-1.5 rounded-full ${KINDS[k].dot} ${out ? 'opacity-40' : ''}`} />
+                    ))}
                   </span>
                 </button>
               );
@@ -180,49 +225,126 @@ export default function FollowUp() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
-          <span className="flex items-center gap-1.5"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-gold/30"><Check className="h-2.5 w-2.5" strokeWidth={3.5} /></span>يوم تمت فيه زيارة</span>
-          <span className="flex items-center gap-1.5"><span className="h-4 w-4 rounded-full bg-maroon" />اليوم المحدد</span>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-500">
+          {['visit', 'communion', 'meeting'].map((k) => <span key={k} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${KINDS[k].dot}`} />{KINDS[k].label}</span>)}
+          <span className="flex items-center gap-1.5"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-gold/30"><Check className="h-2.5 w-2.5" strokeWidth={3.5} /></span>زيارة مسجلة</span>
         </div>
+
+        <section aria-label="ملخص الفترة" className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
+          <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-navy">{custom ? 'ملخص زيارات الفترة المحددة' : `ملخص زيارات ${TABS.find(([k]) => k === kind)[1]}`}</h3>
+          <p className="flex items-baseline gap-1.5"><span data-visited className="text-xl font-bold text-navy">{ar(totals.families)}</span><span className="text-xs text-gray-500">أسرة</span></p>
+          <span className="h-6 w-px bg-gray-200" />
+          <p className="flex items-baseline gap-1.5"><span data-visits className="text-xl font-bold text-navy">{ar(totals.visits)}</span><span className="text-xs text-gray-500">زيارة</span></p>
+        </section>
       </main>
 
       {picked && (
         <BottomSheet
-          label={`زيارات ${dayTitle(py, pm - 1, pd)}`}
+          label={`مواعيد ${dayTitle(py, pm - 1, pd)}`}
           title={
-            <div className="flex items-center justify-between gap-3 text-right">
-              <span className="text-lg">زيارات {dayTitle(py, pm - 1, pd)}</span>
-              <span className="flex items-center gap-1 rounded-full bg-maroon/10 px-3 py-1.5 text-sm text-maroon"><Users className="w-4 h-4" />{ar(new Set(pickedVisits.map((v) => v.family_id)).size)} أسر</span>
+            <div className="text-right">
+              <p className="text-lg">{dayTitle(py, pm - 1, pd)}</p>
+              <p className="text-sm font-normal text-gray-500">{apptCount === 0 ? 'لا مواعيد' : apptCount === 1 ? 'موعد واحد' : apptCount === 2 ? 'موعدان' : `${ar(apptCount)} مواعيد`}</p>
             </div>
           }
           onClose={() => setPicked(null)}
         >
-          {(close) => (pickedVisits.length === 0 ? (
-            <p className="py-8 text-center text-gray-500">لا توجد زيارات مسجلة في هذا اليوم</p>
-          ) : (
-            <ul className="divide-y divide-gray-100">
-              {pickedVisits.map((v) => {
-                const f = familyById.get(v.family_id);
-                return (
-                  <li key={v.id}>
-                    <Link to={`/family/${v.family_id}`} onClick={close} className="flex items-center gap-3 py-3">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-navy"><Users className="w-5 h-5" /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-bold text-navy truncate">أسرة {f?.family_name || '—'}</span>
-                        <span className="block text-xs text-gray-500 truncate">{[where(f), lookupLabel(v.status_id), v.notes].filter(Boolean).join(' · ') || '—'}</span>
+          {(close) => (
+            <div className="space-y-3 pb-2">
+              <div role="tablist" className="flex flex-wrap gap-2">
+                {[['all', 'الكل'], ...KIND_ORDER.map((k) => [k, KINDS[k].label]), ...(dayVisits.length ? [['done', 'زيارة مسجلة']] : [])].map(([k, label]) => (
+                  <button
+                    key={k} type="button" role="tab" aria-selected={f === k} onClick={() => setFilter(k)}
+                    className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-bold ${f === k ? 'border-gold bg-maroon text-white' : 'border-gray-300 bg-white text-navy'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {pickedAppts.length === 0 && pickedVisits.length === 0 && (
+                <p className="py-6 text-center text-gray-500">لا توجد مواعيد في هذا اليوم</p>
+              )}
+
+              <ul className="space-y-3">
+                {pickedAppts.map((a) => {
+                  const done = isDone(a);
+                  const { label, pill } = KINDS[a.kind];
+                  const fam = a.kind === 'visit' ? familyById.get(a.family_id) : null;
+                  const name = a.kind === 'visit' ? `أسرة ${fam?.family_name || a.title || '—'}` : a.title || '—';
+                  const sub = [a.kind === 'meeting' ? a.place : addressOf(a.family_id), a.note].filter(Boolean).join(' · ');
+                  // a visit opens its family; a meeting / communion opens the appointment itself
+                  const to = a.kind === 'visit' && a.family_id ? `/family/${a.family_id}` : `/agenda/${a.id}`;
+                  // the tick: communion -> record it; the others -> done / not done (a visit I registered counts as done by itself)
+                  const onTick = () => {
+                    if (done) { if (a.status === 'done') markDone(a, false); } else if (a.kind === 'communion' && a.person_id) setRecording(a); else markDone(a, true);
+                  };
+                  return (
+                    <li key={a.id} data-appt={a.kind} className={`flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm `}>
+                      <span className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1 whitespace-nowrap border-l border-gray-200 pl-3">
+                        <span className="font-bold text-navy">{timeLabel(a.starts_time) || '—'}</span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${pill}`}>{label}</span>
                       </span>
-                      {visitTime(v.created_at) && (
-                        <span className="flex shrink-0 items-center gap-1 text-xs text-gray-400">
-                          <Clock className="h-3.5 w-3.5" />{visitTime(v.created_at)}
-                        </span>
+                      <Link to={to} state={{ from: picked }} onClick={close} className="min-w-0 flex-1 text-right">
+                        <span className={`block truncate text-lg font-bold text-navy ${done ? 'line-through decoration-2' : ''}`}>{name}</span>
+                        {sub && <span className="block truncate text-sm text-gray-500">{sub}</span>}
+                      </Link>
+                      <Link to={`/agenda/${a.id}`} state={{ from: picked }} onClick={close} aria-label="تعديل الموعد" className="shrink-0 p-1.5 text-gray-400"><Pencil className="h-4 w-4" /></Link>
+                      {a.kind !== 'visit' && (
+                        <button
+                          type="button" onClick={onTick} data-tick-appt
+                          aria-label={done ? 'تمّ' : a.kind === 'communion' ? 'تسجيل مناولة' : 'تعليم كمُنجز'}
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 ${done ? 'border-navy bg-navy text-white' : 'border-gray-300 bg-white text-gray-300'}`}
+                        >
+                          <Check className="h-5 w-5" strokeWidth={3} />
+                        </button>
                       )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ))}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {pickedVisits.length > 0 && (
+                <section>
+                  <h3 className="mb-2 text-sm font-bold text-gray-500">زيارات مسجلة</h3>
+                  <ul className="space-y-3">
+                    {pickedVisits.map((v) => {
+                      const f = familyById.get(v.family_id);
+                      const sub = [where(f), lookupLabel(v.status_id), v.notes].filter(Boolean).join(' · ');
+                      return (
+                        <li key={v.id} data-appt="visit-done" className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+                          <Link to={`/family/${v.family_id}`} onClick={close} className="flex items-center gap-3 p-3">
+                            <span className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1 whitespace-nowrap border-l border-gray-200 pl-3">
+                              <span className="font-bold text-navy">{visitTime(v.created_at) || <Clock className="h-4 w-4 text-gray-400" />}</span>
+                              <span className="rounded-full bg-gold/25 px-2.5 py-0.5 text-xs font-bold text-amber-800">مسجلة</span>
+                            </span>
+                            <span className="min-w-0 flex-1 text-right">
+                              <span className="block truncate text-lg font-bold text-navy">أسرة {f?.family_name || '—'}</span>
+                              {sub && <span className="block truncate text-sm text-gray-500">{sub}</span>}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+
+              <Link to={addUrl(picked)} state={{ from: picked }} onClick={close} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-maroon bg-white p-3.5 font-bold text-maroon">
+                <Plus className="h-5 w-5" />إضافة موعد
+              </Link>
+            </div>
+          )}
         </BottomSheet>
+      )}
+
+      {recording && (
+        <RecordSheet
+          person={{ id: recording.person_id, name: recording.title || '' }}
+          kind="communion"
+          onClose={() => setRecording(null)}
+          onSaved={() => markDone(recording, true)}
+        />
       )}
     </div>
   );

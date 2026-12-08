@@ -17,6 +17,7 @@ import PersonForm from './pages/PersonForm';
 import VisitForm from './pages/VisitForm';
 import Dashboard from './pages/Dashboard';
 import FollowUp from './pages/FollowUp';
+import AppointmentForm from './pages/AppointmentForm';
 import MyChildren from './pages/MyChildren';
 import ConfessionHistory from './pages/ConfessionHistory';
 import Communion from './pages/Communion';
@@ -58,6 +59,8 @@ function Shell() {
         <Route path="/dashboard" element={protect(<Dashboard />)} />
         <Route path="/communion" element={protect(<Communion />)} />
         <Route path="/follow-up" element={protect(<FollowUp />)} />
+        <Route path="/agenda/new" element={protect(<AppointmentForm />)} />
+        <Route path="/agenda/:appointmentId" element={protect(<AppointmentForm />)} />
         <Route path="/my-children" element={protect(<MyChildren />)} />
           <Route path="/my-children/:personId" element={protect(<ConfessionHistory />)} />
 

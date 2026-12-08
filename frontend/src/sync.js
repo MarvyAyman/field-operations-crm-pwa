@@ -43,6 +43,7 @@ const ENDPOINTS = {
   visits: '/visits/',
   person_events: '/person-events/',
   communion_members: '/communion-members/',
+  appointments: '/appointments/',
 };
 
 function errorMessage(err) {

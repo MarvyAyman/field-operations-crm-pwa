@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, X, MapPin, Building2, Route } from 'lucide-react';
+import { Search, X, MapPin, Building2, Route, CalendarPlus } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { useTables } from '../data.js';
 import { cachedIndex, INDEX_TABLES, runSearch, highlightParts, OPEN_SEARCH_EVENT } from '../searchIndex.js';
@@ -63,13 +63,13 @@ function Panel({ onClose }) {
 
   const tokens = result?.tokens || [];
   const row = (it, i) => (
+    <div key={`${it.kind}${it.id}${it.to}`} className="relative">
     <Link
-      key={`${it.kind}${it.id}${it.to}`}
       to={it.to}
       onClick={onClose}
       data-active={i === active}
       onMouseEnter={() => setActive(i)}
-      className={`block p-3 rounded-xl border-2 ${i === active ? 'border-gold bg-gold/10' : 'border-transparent bg-white shadow-sm'}`}
+      className={`block p-3 rounded-xl border-2 ${it.kind === 'family' ? 'pl-16' : ''} ${i === active ? 'border-gold bg-gold/10' : 'border-transparent bg-white shadow-sm'}`}
     >
       {it.kind === 'family' ? (
         <>
@@ -92,6 +92,17 @@ function Panel({ onClose }) {
         </span>
       )}
     </Link>
+    {it.kind === 'family' && (
+      <Link
+        to={`/agenda/new?family=${it.id}`}
+        onClick={onClose}
+        aria-label="إضافة موعد زيارة لهذه الأسرة"
+        className="absolute left-2 top-3 flex h-10 w-10 items-center justify-center rounded-xl bg-maroon/10 text-maroon"
+      >
+        <CalendarPlus className="h-5 w-5" />
+      </Link>
+    )}
+    </div>
   );
 
   let n = 0;

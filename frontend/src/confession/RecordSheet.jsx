@@ -8,7 +8,7 @@ import { inputClass, lookupLabel, newId, today } from '../data.js';
 import { KIND } from './confessors.js';
 
 // Record a confession or a communion (or edit one).  person = the row of the page.  event = given when editing.
-export default function RecordSheet({ person, priests = [], event, kind = KIND.confession, onClose }) {
+export default function RecordSheet({ person, priests = [], event, kind = KIND.confession, onClose, onSaved }) {
   const communion = kind === KIND.communion;
   const what = communion ? 'المناولة' : 'الاعتراف';
   const { user, runSync } = useAuth();
@@ -26,6 +26,7 @@ export default function RecordSheet({ person, priests = [], event, kind = KIND.c
       const fields = { event_on: date, confessor_id: communion ? null : priestId || null, notes: notes.trim() || null };
       if (event) await updateRow('person_events', event.id, fields);
       else await createRow('person_events', { id: newId(), church_id: user?.church_id ?? null, person_id: person.id, kind, ...fields, created_at: now, updated_at: now });
+      if (onSaved) await onSaved();
       runSync();
       close();
     } catch (err) {

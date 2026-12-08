@@ -139,6 +139,35 @@ export const areaLabel = (a) => (a?.kind === 'other_church' ? (a.name || 'كني
 export const buildingLabel = (b) =>
   `مبنى ${b.house_no ?? ''}${b.direction ? ` — ${b.direction}` : ''}`.trim();
 
+// Short address of a family for lists: "مبنى 12 · شارع برج · منطقة 3".
+// A building without a number ("غير محدد") is described by its direction / notes instead (cut short), whichever is written.
+const NO_VALUE = /^(غير محدد|بدون رقم|بدون شارع)$/;
+const known = (t) => (t && !NO_VALUE.test(String(t).trim()) ? String(t).trim().replace(/\s+/g, ' ') : '');
+const cut = (t, n = 28) => (t.length > n ? `${t.slice(0, n).trim()}…` : t);
+export function shortAddress({ building, street, area }) {
+  const house = known(building?.house_no);
+  const hint = house ? '' : cut(known(building?.direction) || known(building?.notes));
+  const streetName = known(street?.name);
+  return [
+    house ? `مبنى ${house}` : hint,
+    streetName && (/^شارع/.test(streetName) ? streetName : `شارع ${streetName}`),
+    area && areaLabel(area),
+  ].filter(Boolean).join(' · ');
+}
+
+// -> (familyId) => short address, built once for a set of tables (families, buildings, streets, areas)
+export function addressLookup(data) {
+  const families = new Map(data.families.map((f) => [f.id, f]));
+  const buildings = new Map(data.buildings.map((b) => [b.id, b]));
+  const streets = new Map(data.streets.map((s) => [s.id, s]));
+  const areas = new Map(data.areas.map((a) => [a.id, a]));
+  return (familyId) => {
+    const building = buildings.get(families.get(familyId)?.building_id);
+    const street = streets.get(building?.street_id);
+    return shortAddress({ building, street, area: areas.get(street?.area_id) });
+  };
+}
+
 // crumbs for a place: area / street / building that are known (a moved family may have fewer)
 export function placeCrumbs({ area, street, building }) {
   return [

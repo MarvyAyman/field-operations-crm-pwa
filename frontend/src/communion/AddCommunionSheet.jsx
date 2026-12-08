@@ -5,7 +5,7 @@ import PersonFields from '../components/PersonFields.jsx';
 import { Field, ErrorText } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
 import { createRow, updateRow } from '../db';
-import { inputClass, newId, personFieldsFromForm, personFormDefault, searchKey } from '../data.js';
+import { inputClass, newId, personFieldsFromForm, personFormDefault, searchKey, addressLookup } from '../data.js';
 
 const TAB = 'px-4 py-2 rounded-full text-sm font-bold border';
 
@@ -21,7 +21,8 @@ export default function AddCommunionSheet({ data, onClose }) {
   const [picked, setPicked] = useState(null);
   const families = useMemo(() => new Map(data.families.map((f) => [f.id, f])), [data.families]);
   const listed = useMemo(() => new Map(data.communion_members.filter((m) => !m.deleted_at).map((m) => [m.person_id, m])), [data.communion_members]);
-  const index = useMemo(() => data.people.filter((p) => !p.deleted_at).map((p) => ({ p, key: searchKey(`${p.full_name} ${families.get(p.family_id)?.family_name || ''}`) })), [data.people, families]);
+  const addressOf = useMemo(() => addressLookup(data), [data.families, data.buildings, data.streets, data.areas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const index = useMemo(() => data.people.filter((p) => !p.deleted_at).map((p) => ({ p, key: searchKey(`${p.full_name} ${families.get(p.family_id)?.family_name || ''} ${addressOf(p.family_id)}`) })), [data.people, families, addressOf]);
   const needle = searchKey(q);
   const matches = needle.length < 2 ? [] : index.filter((x) => x.key.includes(needle)).slice(0, 20);
 
@@ -85,7 +86,7 @@ export default function AddCommunionSheet({ data, onClose }) {
                   {matches.map(({ p }) => (
                     <li key={p.id}>
                       <button type="button" onClick={() => setPicked(p)} className="w-full text-right p-3 flex items-center justify-between">
-                        <span><span className="font-bold text-navy">{p.full_name}</span><span className="block text-xs text-gray-500">{families.get(p.family_id)?.family_name || 'بدون أسرة'}</span></span>
+                        <span><span className="font-bold text-navy">{p.full_name}</span><span className="block text-xs text-gray-500">{addressOf(p.family_id) || (families.has(p.family_id) ? 'بدون عنوان' : 'بدون أسرة')}</span></span>
                         {listed.get(p.id)?.status === 'active' && <span className="text-xs text-green-700">في القائمة</span>}
                         {listed.get(p.id)?.status === 'archived' && <span className="text-xs text-gray-500">مؤرشف</span>}
                       </button>

@@ -13,6 +13,7 @@ export const TABLES = [
   'visits',
   'person_events',      // confessions / communions (kind column)
   'communion_members',  // the communion follow-up list
+  'appointments',       // my agenda (planned visits / meetings / communions)
 ];
 
 // Strictly increasing timestamps, so changes made in the same millisecond keep their
@@ -47,8 +48,8 @@ let dbPromise = null;
 
 export function getDB() {
   if (!dbPromise) {
-    // v5 adds person_events (v4 added family_internal_notes). Existing stores (and the outbox) are kept as they are.
-    dbPromise = openDB('visitation-db', 6, {
+    // v7 adds appointments, v5 adds person_events (v4 added family_internal_notes). Existing stores (and the outbox) are kept as they are.
+    dbPromise = openDB('visitation-db', 7, {
       upgrade(db) {
         for (const table of TABLES) {
           if (!db.objectStoreNames.contains(table)) {
@@ -219,7 +220,7 @@ export async function deleteRow(table, id) {
 const RANK = {
   areas: 0, streets: 1, buildings: 2, families: 3,
   people: 4, family_phones: 4, family_internal_notes: 4, visits: 4,
-  person_events: 5, communion_members: 5,
+  person_events: 5, communion_members: 5, appointments: 5,
 };
 const rankOf = (i) => RANK[i.table] ?? 9;
 export function byDependency(a, b) {

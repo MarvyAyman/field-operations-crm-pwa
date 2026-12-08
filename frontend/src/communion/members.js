@@ -1,12 +1,12 @@
 // Logic of "المتناولون" (no screens here): the communion follow-up list, its filters and counts.
 // A row of communion_members = one person on the list; each communion is a person_events row with kind 'communion'.
-import { areaLabel, personPhones, searchKey } from '../data.js';
+import { personPhones, searchKey, shortAddress } from '../data.js';
 import { KIND, monthStart, monthsAgo, todayIso, PAGE_SIZE } from '../confession/confessors.js';
 
 export { PAGE_SIZE };
 export const REASONS = [
-  { key: 'deceased', label: 'تنيّح/تنيحت', hint: ''},
-  { key: 'recovered', label: 'خفّ ونزل للكنيسة', hint: '' },
+  { key: 'deceased', label: 'تنيّح', hint: 'انتقل إلى الأخدار السماوية' },
+  { key: 'recovered', label: 'خفّ ونزل للكنيسة', hint: 'تحسّنت صحته ولم يعد يحتاج مناولة بالبيت' },
 ];
 export const reasonLabel = (key) => REASONS.find((r) => r.key === key)?.label || '';
 
@@ -42,17 +42,19 @@ export function buildCommunion(data) {
     const p = people.get(m.person_id);
     if (m.deleted_at || !p || p.deleted_at) continue;
     const family = families.get(p.family_id);
-    const area = areas.get(streets.get(buildings.get(family?.building_id)?.street_id)?.area_id);
+    const building = buildings.get(family?.building_id);
+    const street = streets.get(building?.street_id);
+    const area = areas.get(street?.area_id);
     const events = (eventsOf.get(p.id) || []).sort((a, b) => b.event_on.localeCompare(a.event_on));
     const phones = personPhones(p);
     const phone = phones[0] || family?.primary_phone || '';
-    const where = [family?.family_name && `أسرة ${family.family_name.replace(/^أسرة\s*/, '')}`, area && areaLabel(area)].filter(Boolean).join(' · ');
+    const where = shortAddress({ building, street, area });
     rows.push({
       id: p.id, memberId: m.id, member: m, person: p, name: p.full_name || '', where, phone,
       note: m.note || '', archived: m.status === 'archived', reason: m.archive_reason || '', archivedOn: m.archived_on || '',
       events, dates: events.map((e) => e.event_on), last: events[0]?.event_on || '',
       pending: !!m._pending || events.some((e) => e._pending),
-      key: searchKey(`${p.full_name} ${family?.family_name || ''} ${area ? areaLabel(area) : ''} ${phones.join(' ')}`),
+      key: searchKey(`${p.full_name} ${family?.family_name || ''} ${where} ${phones.join(' ')}`),
     });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
