@@ -151,9 +151,9 @@ export default function FollowUp() {
 
       <main className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <div className="flex items-stretch gap-2">
-          <div role="tablist" className="flex min-w-0 flex-1 rounded-2xl bg-gray-200/60 p-1 text-sm">
+          <div role="tablist" className="flex min-w-0 flex-1 rounded-2xl bg-gray-200/60 p-1 text-[13px]">
             {TABS.map(([k, l]) => (
-              <button key={k} type="button" role="tab" aria-selected={!custom && kind === k} onClick={() => { setKind(k); setFrom(''); setTo(''); setShowRange(false); }} className={`min-w-0 flex-1 whitespace-nowrap rounded-xl px-2 py-2.5 font-bold leading-tight ${!custom && kind === k ? 'bg-maroon text-white' : 'text-gray-500'}`}>{l}</button>
+              <button key={k} type="button" role="tab" aria-selected={!custom && kind === k} onClick={() => { setKind(k); setFrom(''); setTo(''); setShowRange(false); }} className={`min-w-0 flex-1 whitespace-nowrap rounded-xl px-1 py-2 font-bold leading-tight ${!custom && kind === k ? 'bg-maroon text-white' : 'text-gray-500'}`}>{l}</button>
             ))}
           </div>
           <button

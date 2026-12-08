@@ -7,6 +7,8 @@ export default function BottomSheet({ title, label, onClose, children }) {
   const [shown, setShown] = useState(false); // false -> sheet is below the screen (start / end of the animation)
   const [drag, setDrag] = useState(0);
   const start = useRef(null);
+  const rootRef = useRef(null);
+  const bodyRef = useRef(null);
   const dragRef = useRef(0); // latest pull distance, readable in the touch handlers without waiting for a re-render
 
   useEffect(() => {
@@ -23,6 +25,18 @@ export default function BottomSheet({ title, label, onClose, children }) {
       Object.assign(document.body.style, { overflow, position, top, width });
       window.scrollTo(0, y);
     };
+  }, []);
+
+  // a touch-move that cannot scroll anything inside the sheet (short or empty content, the dark area) must not move the page
+  useEffect(() => {
+    const el = rootRef.current;
+    const block = (e) => {
+      const b = bodyRef.current;
+      if (b && b.contains(e.target) && b.scrollHeight > b.clientHeight) return;
+      e.preventDefault();
+    };
+    el?.addEventListener('touchmove', block, { passive: false });
+    return () => el?.removeEventListener('touchmove', block);
   }, []);
 
   const close = useCallback(() => {
@@ -52,7 +66,7 @@ export default function BottomSheet({ title, label, onClose, children }) {
 
   // drawn straight into <body> so no page container can put the bottom bar or the list above (or in front of) the sheet
   return createPortal(
-    <div className="fixed inset-0 z-[100]" role="presentation">
+    <div ref={rootRef} className="fixed inset-0 z-[100]" role="presentation">
       <div
         className="absolute inset-0 touch-none bg-black transition-opacity duration-200"
         style={{ opacity: shown ? Math.max(0, 0.4 - drag / 800) : 0 }}
@@ -73,7 +87,7 @@ export default function BottomSheet({ title, label, onClose, children }) {
           <div className="mx-auto h-1.5 w-10 rounded-full bg-gray-300" />
           <div className="px-4 py-3 text-center font-bold text-navy">{title}</div>
         </div>
-        <div className="max-h-[70vh] overflow-y-auto overscroll-contain px-3 pb-2">{typeof children === 'function' ? children(close) : children}</div>
+        <div ref={bodyRef} className="max-h-[70vh] overflow-y-auto overscroll-contain px-3 pb-2">{typeof children === 'function' ? children(close) : children}</div>
       </div>
     </div>,
     document.body,
