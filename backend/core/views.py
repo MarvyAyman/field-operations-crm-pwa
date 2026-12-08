@@ -18,12 +18,12 @@ from rest_framework.response import Response
 
 from .models import (
     Area, Street, Building, Family, Person, PersonEvent,
-    FamilyPhone, FamilyInternalNote, Visit, LookupValue, Member, Church, CommunionMember,
+    FamilyPhone, FamilyInternalNote, Visit, LookupValue, Member, Church, CommunionMember, Appointment,
 )
 from .serializers import (
     AreaSerializer, StreetSerializer, BuildingSerializer,
     FamilySerializer, PersonSerializer, FamilyPhoneSerializer, FamilyInternalNoteSerializer,
-    VisitSerializer, LookupValueSerializer, PersonEventSerializer, CommunionMemberSerializer
+    VisitSerializer, LookupValueSerializer, PersonEventSerializer, CommunionMemberSerializer, AppointmentSerializer
 )
 from .permissions import IsAdminRole, IsServantOrAdmin, IsStaffMember, get_active_member
 
@@ -403,6 +403,25 @@ class CommunionMemberViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
     parent_fields = {'person_id': Person}
 
 
+class AppointmentViewSet(OfflineWritableMixin, viewsets.ModelViewSet):
+    """The member's own agenda. Nobody else (not even an admin) sees or changes another member's appointments."""
+    queryset = Appointment.objects.filter(deleted_at__isnull=True)
+    serializer_class = AppointmentSerializer
+    permission_classes = [IsServantOrAdmin]
+    parent_fields = {'family_id': Family, 'person_id': Person}
+
+    def get_queryset(self):
+        member = get_active_member(self.request.user)
+        return super().get_queryset().filter(created_by=member.id)
+
+    def create(self, request, *args, **kwargs):
+        # a retry of my own create is fine (idempotent); the same id owned by someone else must not leak
+        existing = Appointment.objects.filter(pk=request.data.get('id') or None).first() if request.data.get('id') else None
+        if existing is not None and existing.created_by != get_active_member(request.user).id:
+            return Response({'error': 'Forbidden'}, status=403)
+        return super().create(request, *args, **kwargs)
+
+
 # ==========================================================
 # OFFLINE SYNC ENDPOINT
 # ==========================================================
@@ -423,10 +442,13 @@ SYNC_TABLES = [
     ('visits', Visit, VisitSerializer, True),
     ('person_events', PersonEvent, PersonEventSerializer, True),
     ('communion_members', CommunionMember, CommunionMemberSerializer, True),
+    ('appointments', Appointment, AppointmentSerializer, True),
 ]
 
 # tables the call center never receives (confession records are private to the priests/servants)
-NOT_FOR_CALLERS = {'person_events', 'communion_members'}
+NOT_FOR_CALLERS = {'person_events', 'communion_members', 'appointments'}
+# tables where every member only receives the rows they created themselves
+PERSONAL_TABLES = {'appointments'}
 
 
 @api_view(['GET'])
@@ -465,6 +487,8 @@ def sync_data(request):
         if member.role == 'caller' and key in NOT_FOR_CALLERS:
             continue
         qs = model.objects.filter(church_id=member.church_id)
+        if key in PERSONAL_TABLES:
+            qs = qs.filter(created_by=member.id)
         if soft_delete:
             live = qs.filter(deleted_at__isnull=True)
         else:

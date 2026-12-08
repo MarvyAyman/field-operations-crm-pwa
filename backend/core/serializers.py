@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import (
     Area, Street, Building, Family, Person,
-    FamilyPhone, Visit, LookupValue, FamilyInternalNote, Member, PersonEvent, CommunionMember
+    FamilyPhone, Visit, LookupValue, FamilyInternalNote, Member, PersonEvent, CommunionMember, Appointment
 )
 
 
@@ -163,4 +163,23 @@ class CommunionMemberSerializer(serializers.ModelSerializer):
     def validate_archive_reason(self, value):
         if value and value not in ('deceased', 'recovered'):
             raise serializers.ValidationError('سبب غير معروف')
+        return value
+
+
+class AppointmentSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)  # created on the device
+
+    class Meta:
+        model = Appointment
+        fields = '__all__'
+        read_only_fields = ['created_by']
+
+    def validate_kind(self, value):
+        if value not in ('visit', 'meeting', 'communion'):
+            raise serializers.ValidationError('نوع غير معروف')
+        return value
+
+    def validate_status(self, value):
+        if value not in ('planned', 'done'):
+            raise serializers.ValidationError('حالة غير معروفة')
         return value

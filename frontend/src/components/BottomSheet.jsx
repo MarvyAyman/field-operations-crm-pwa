@@ -11,9 +11,18 @@ export default function BottomSheet({ title, label, onClose, children }) {
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true));
-    const prev = document.body.style.overflow;
+    // lock the page behind the sheet (iOS ignores overflow:hidden alone): the body is pinned in place, then restored
+    const { overflow, position, top, width } = document.body.style;
+    const y = window.scrollY;
     document.body.style.overflow = 'hidden';
-    return () => { cancelAnimationFrame(id); document.body.style.overflow = prev; };
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${y}px`;
+    document.body.style.width = '100%';
+    return () => {
+      cancelAnimationFrame(id);
+      Object.assign(document.body.style, { overflow, position, top, width });
+      window.scrollTo(0, y);
+    };
   }, []);
 
   const close = useCallback(() => {
@@ -45,7 +54,7 @@ export default function BottomSheet({ title, label, onClose, children }) {
   return createPortal(
     <div className="fixed inset-0 z-[100]" role="presentation">
       <div
-        className="absolute inset-0 bg-black transition-opacity duration-200"
+        className="absolute inset-0 touch-none bg-black transition-opacity duration-200"
         style={{ opacity: shown ? Math.max(0, 0.4 - drag / 800) : 0 }}
         onClick={close}
       />
@@ -64,7 +73,7 @@ export default function BottomSheet({ title, label, onClose, children }) {
           <div className="mx-auto h-1.5 w-10 rounded-full bg-gray-300" />
           <div className="px-4 py-3 text-center font-bold text-navy">{title}</div>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto px-3 pb-2">{typeof children === 'function' ? children(close) : children}</div>
+        <div className="max-h-[70vh] overflow-y-auto overscroll-contain px-3 pb-2">{typeof children === 'function' ? children(close) : children}</div>
       </div>
     </div>,
     document.body,

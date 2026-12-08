@@ -250,3 +250,28 @@ class CommunionMember(models.Model):
     class Meta:
         managed = False
         db_table = 'communion_members'
+
+
+class Appointment(models.Model):
+    """A personal agenda entry ("مواعيدي"): a planned visit, a meeting, or a communion. Only its owner sees it."""
+    id = models.UUIDField(primary_key=True)
+    church_id = models.UUIDField(blank=True, null=True)
+    kind = models.TextField()                                   # visit / meeting / communion
+    starts_on = models.DateField()
+    starts_time = models.TimeField(blank=True, null=True)
+    family_id = models.UUIDField(blank=True, null=True)         # visit (and the family of a communion person)
+    person_id = models.UUIDField(blank=True, null=True)         # communion
+    title = models.TextField(blank=True, null=True)             # name shown on the card (family / person / meeting title)
+    place = models.TextField(blank=True, null=True)             # meetings
+    note = models.TextField(blank=True, null=True)
+    status = models.TextField(default='planned')                # planned / done
+    done_at = models.DateTimeField(blank=True, null=True)
+    created_by = models.UUIDField(blank=True, null=True)
+    created_at = models.DateTimeField(blank=True, null=True)
+    updated_at = models.DateTimeField(blank=True, null=True)
+    updated_by = models.UUIDField(blank=True, null=True)
+    deleted_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        managed = False
+        db_table = 'appointments'

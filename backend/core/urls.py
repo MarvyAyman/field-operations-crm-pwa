@@ -13,6 +13,7 @@ router.register(r'family-internal-notes', views.FamilyInternalNoteViewSet, basen
 router.register(r'visits', views.VisitViewSet, basename='visits')
 router.register(r'person-events', views.PersonEventViewSet, basename='person-events')
 router.register(r'communion-members', views.CommunionMemberViewSet, basename='communion-members')
+router.register(r'appointments', views.AppointmentViewSet, basename='appointments')
 router.register(r'call-logs', calls.CallLogViewSet, basename='call-logs')
 router.register(r'lookups', views.LookupValueViewSet, basename='lookups')
 

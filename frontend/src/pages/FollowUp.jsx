@@ -151,16 +151,16 @@ export default function FollowUp() {
 
       <main className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <div className="flex items-stretch gap-2">
-          <div role="tablist" className="flex min-w-0 flex-1 rounded-2xl bg-gray-200/60 p-1 text-[13px]">
+          <div role="tablist" className="flex min-w-0 flex-1 rounded-2xl bg-gray-200/60 p-1 text-sm">
             {TABS.map(([k, l]) => (
-              <button key={k} type="button" role="tab" aria-selected={!custom && kind === k} onClick={() => { setKind(k); setFrom(''); setTo(''); setShowRange(false); }} className={`min-w-0 flex-1 whitespace-nowrap rounded-xl px-1 py-2 font-bold leading-tight ${!custom && kind === k ? 'bg-maroon text-white' : 'text-gray-500'}`}>{l}</button>
+              <button key={k} type="button" role="tab" aria-selected={!custom && kind === k} onClick={() => { setKind(k); setFrom(''); setTo(''); setShowRange(false); }} className={`min-w-0 flex-1 whitespace-nowrap rounded-xl px-2 py-2.5 font-bold leading-tight ${!custom && kind === k ? 'bg-maroon text-white' : 'text-gray-500'}`}>{l}</button>
             ))}
           </div>
           <button
             type="button" aria-pressed={showRange || custom} onClick={() => setShowRange((v) => !v)}
             className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-2xl px-2.5 text-xs font-bold ${showRange || custom ? 'bg-maroon text-white' : 'bg-gray-200/60 text-gray-500'}`}
           >
-            <CalendarRange className="h-4 w-4" />فترة مخصصة
+            <CalendarRange className="h-4 w-4" />مخصص
           </button>
         </div>
 
