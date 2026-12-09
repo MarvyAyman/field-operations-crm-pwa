@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Pencil, Phone, Trash2, ClipboardList, Copy, Check, ChevronDown, StickyNote } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
+import { usePick, endPick, finishPick, MODE_LABEL } from '../pickSession.js';
+import { priestsOf } from '../confession/confessors.js';
 import BottomSheet from '../components/BottomSheet.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { usePage } from '../usePage.js';
@@ -114,8 +116,10 @@ export default function Family() {
   const navigate = useNavigate();
   const { runSync, user } = useAuth();
   const { data, loading } = useTables([
-    'areas', 'streets', 'buildings', 'families', 'people', 'family_internal_notes', 'visits', 'lookup_values',
+    'areas', 'streets', 'buildings', 'families', 'people', 'family_internal_notes', 'visits', 'lookup_values', 'communion_members',
   ]);
+  const pick = usePick();
+  const picking = pick?.intent === 'add' ? pick : null;   // search mode: each person gets a «+» that returns to where the search started
 
   const family = data.families.find((f) => f.id === familyId);
   const building = data.buildings.find((b) => b.id === family?.building_id);
@@ -178,6 +182,12 @@ export default function Family() {
     <div className="pb-32">
       <PageHeader title={family.family_name} subtitle={where} back={back} crumbs={placeCrumbs({ area, street, building })} />
 
+      {picking && (
+        <div className="sticky top-0 z-30 flex items-center gap-3 bg-gold px-4 py-3 text-navy shadow">
+          <p className="flex-1 text-sm font-bold">وضع الإضافة إلى {MODE_LABEL[picking.mode]}: اضغط + بجانب الشخص المطلوب</p>
+          <button type="button" onClick={endPick} className="shrink-0 rounded-lg bg-white/70 px-3 py-1.5 text-sm font-bold">إلغاء</button>
+        </div>
+      )}
       <div className="p-4 space-y-6">
         {family._pending && (
           <p className="p-2 rounded-lg bg-gold/20 text-navy text-center text-sm font-bold">
@@ -284,6 +294,20 @@ export default function Family() {
               <div key={p.id} className="relative bg-white rounded-xl p-3 shadow-sm">
                 <div className="flex items-start gap-3">
                   <div className="flex-1 min-w-0">{details}</div>
+                  {picking && (() => {
+                    const listed = picking.mode === 'communion'
+                      ? data.communion_members.some((m) => m.person_id === p.id && !m.deleted_at && m.status === 'active')
+                      : priestsOf(data.lookup_values).some((l) => l.id === p.confessor_id);
+                    const blocked = picking.purpose === 'sheet' && listed;
+                    return (
+                      <button
+                        type="button" disabled={blocked} aria-label={`إضافة ${p.full_name}`} onClick={() => finishPick(navigate, p.id)}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-maroon text-white disabled:bg-gray-200 disabled:text-gray-400"
+                      >
+                        {blocked ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5 text-gold" />}
+                      </button>
+                    );
+                  })()}
                   {nums.length > 0 && (
                     <div className="flex gap-2 shrink-0">
                       <NumberAction numbers={nums} kind="call" open={menu === `${p.id}:call`} onToggle={() => setMenu(menu === `${p.id}:call` ? null : `${p.id}:call`)} onClose={() => setMenu(null)} />

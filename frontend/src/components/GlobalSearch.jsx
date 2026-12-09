@@ -4,6 +4,8 @@ import { Search, X, MapPin, Building2, Route, CalendarPlus } from 'lucide-react'
 import { useAuth } from '../auth.jsx';
 import { useTables } from '../data.js';
 import { cachedIndex, INDEX_TABLES, runSearch, highlightParts, OPEN_SEARCH_EVENT } from '../searchIndex.js';
+import PickSearch from './PickSearch.jsx';
+import { usePick } from '../pickSession.js';
 
 function Hl({ text, tokens, max }) {
   return highlightParts(text, tokens, max).map((p, i) =>
@@ -189,6 +191,7 @@ function Warmer() {
 export default function GlobalSearch() {
   const { user } = useAuth();
   const location = useLocation();
+  const pick = usePick();   // a search mode started by a communion / confession / agenda search bar
   // the page the search was opened on: moving to another page (even with the back button) closes it
   const [openedOn, setOpenedOn] = useState(null);
   const open = openedOn === location.pathname;
@@ -202,7 +205,7 @@ export default function GlobalSearch() {
   return (
     <>
       <Warmer />
-      {open && <Panel onClose={() => setOpen(false)} />}
+      {open && (pick ? <PickSearch pick={pick} onClose={() => setOpen(false)} /> : <Panel onClose={() => setOpen(false)} />)}
     </>
   );
 }

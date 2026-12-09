@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Archive, Check, CheckCircle2, Copy, Phone, RotateCcw } from 'lucide-react';
 import { fmtDate } from '../confession/confessors.js';
 import { reasonLabel } from './members.js';
@@ -65,8 +66,17 @@ export default function CommunionCard({ row, me, onRecord, onHistory, onArchive,
         className="relative bg-white rounded-2xl border border-gold/30 shadow-sm flex"
       >
         <div className="flex-1 min-w-0 p-4 space-y-2">
-          <p className="text-xl font-extrabold text-navy leading-snug">{row.name}</p>
-          {row.where && <p className="text-sm text-gray-500">{row.where}</p>}
+          {row.person?.family_id ? (
+            <Link to={`/family/${row.person.family_id}`} className="block space-y-2" aria-label={`فتح أسرة ${row.name}`}>
+              <span className="block text-xl font-extrabold text-navy leading-snug">{row.name}</span>
+              {row.where && <span className="block text-sm text-gray-500">{row.where}</span>}
+            </Link>
+          ) : (
+            <>
+              <p className="text-xl font-extrabold text-navy leading-snug">{row.name}</p>
+              {row.where && <p className="text-sm text-gray-500">{row.where}</p>}
+            </>
+          )}
           <PhoneCopy phone={row.phone} />
           {row.archived ? (
             <button type="button" onClick={() => onRestore(row)} className="mt-1 flex items-center gap-2 rounded-xl border border-navy/30 px-4 py-2.5 font-bold text-navy">

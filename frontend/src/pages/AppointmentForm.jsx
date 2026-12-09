@@ -4,10 +4,11 @@ import { CalendarDays, Clock, Search, Trash2, X, Check, Users } from 'lucide-rea
 import { useAuth } from '../auth.jsx';
 import { createRow, updateRow, deleteRow } from '../db';
 import { useTables, newId, today, inputClass, addressLookup } from '../data.js';
-import { INDEX_TABLES, cachedIndex, runSearch, tokensOf } from '../searchIndex.js';
+import { INDEX_TABLES, cachedIndex, runSearch } from '../searchIndex.js';
 import { applyCommunionTick } from '../communion/membership.js';
-import { KINDS, KIND_ORDER, PERSON_KINDS, hhmm, nextHalfHour, cachedPersonIndex, findPeople } from '../agenda/appointments.js';
+import { KINDS, KIND_ORDER, PERSON_KINDS, hhmm, nextHalfHour, cachedPersonIndex } from '../agenda/appointments.js';
 import { priestsOf } from '../confession/confessors.js';
+import { openPickSearch } from '../pickSession.js';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { PageHeader, Field, ErrorText, Loading, NotFound } from '../components/ui.jsx';
 
@@ -25,7 +26,10 @@ export default function AppointmentForm() {
   const editing = Boolean(appointmentId);
   const original = data.appointments.find((a) => a.id === appointmentId && !a.deleted_at);
 
-  const [edits, setEdits] = useState({});
+  const back = location.state?.picked;     // a person chosen in the search mode, coming back with the unfinished form
+  const draft = location.state?.draft;
+  const [edits, setEdits] = useState(() => (back && draft ? { ...draft } : {}));
+  const handled = useRef(false);
   const [q, setQ] = useState('');
   const [priestPick, setPriestPick] = useState('');
   const [confirm, setConfirm] = useState(null);   // a person who is not in the communion list yet
@@ -64,21 +68,23 @@ export default function AppointmentForm() {
     ? (runSearch(cachedIndex(data), dq, { filter: 'all', maxFamilies: 10 })?.families || []).slice(0, 10)
     : [];
 
-  // ---- communion: everyone, the people already in the list first
-  const tokens = tokensOf(dq);
-  const personResults = isPersonKind && !personId && tokens.length > 0 && dq.trim().length >= 2
-    ? findPeople(cachedPersonIndex(data), tokens, 20, kind)
-    : [];
+  // coming back from the search mode with a person: choose them (a person outside the list asks first)
+  useEffect(() => {
+    if (!back || loading || handled.current) return;
+    handled.current = true;
+    const row = cachedPersonIndex(data).find((x) => x.p.id === back.personId);
+    queueMicrotask(() => {   // after the render: the state is chosen from the outside result
+      if (!row) return;
+      if (kind === 'confession' ? row.conf : row.state === 'active') put({ personId: row.p.id, addToList: false, addPriestId: '' });
+      else setConfirm(row);
+    });
+    navigate(location.pathname + location.search, { replace: true, state: { from: draft?.from ?? null } });
+  }, [back, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <Loading />;
   if (editing && !original) return <NotFound back="/follow-up" backState={{ day: location.state?.from ?? null }} />;
 
   const chooseKind = (k) => { if (k !== kind) { put({ kind: k, familyId: '', personId: '', addToList: false, addPriestId: '' }); setQ(''); setError(''); } };
-  const pickPerson = (row) => {
-    if (kind === 'confession') { if (row.conf) put({ personId: row.p.id, addPriestId: '' }); else setConfirm(row); return; }
-    if (row.state === 'active') put({ personId: row.p.id, addToList: false });
-    else setConfirm(row);
-  };
   const clearTarget = () => { put({ familyId: '', personId: '', addToList: false, addPriestId: '' }); setQ(''); setTimeout(() => searchRef.current?.focus(), 50); };
 
   const save = async (again) => {
@@ -196,6 +202,16 @@ export default function AppointmentForm() {
               </div>
             ) : (
               <>
+                {isPersonKind ? (
+                  <button
+                    type="button"
+                    onClick={() => openPickSearch({ mode: kind, intent: 'add', purpose: 'agenda', returnTo: location.pathname + location.search, draft: { ...edits, kind, from: location.state?.from ?? null } })}
+                    className="flex w-full items-center gap-2 rounded-xl bg-white p-3 text-right shadow-sm"
+                  >
+                    <Search className="h-5 w-5 text-gray-400" />
+                    <span className="min-w-0 flex-1 text-gray-500">ابحث عن اسم الشخص</span>
+                  </button>
+                ) : (
                 <label className="flex items-center gap-2 rounded-xl bg-white p-3 shadow-sm">
                   <Search className="h-5 w-5 text-gray-400" />
                   <input
@@ -204,6 +220,7 @@ export default function AppointmentForm() {
                     className="min-w-0 flex-1 bg-transparent outline-none"
                   />
                 </label>
+                )}
                 {kind === 'visit' && familyResults.length > 0 && (
                   <ul className="mt-2 space-y-2">
                     {familyResults.map((f) => (
@@ -217,24 +234,7 @@ export default function AppointmentForm() {
                     ))}
                   </ul>
                 )}
-                {isPersonKind && personResults.length > 0 && (
-                  <ul className="mt-2 space-y-2">
-                    {personResults.map((r) => (
-                      <li key={r.p.id}>
-                        <button type="button" onClick={() => pickPerson(r)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-white p-3 text-right shadow-sm">
-                          <span className="min-w-0">
-                            <span className="block truncate font-bold text-navy">{r.p.full_name}</span>
-                            <span className="block truncate text-xs text-gray-500">{r.address || 'بدون عنوان'}</span>
-                          </span>
-                          {kind === 'confession' && r.conf && <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-700">في سجل الاعتراف</span>}
-                          {kind === 'communion' && r.state === 'active' && <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-700">في المتناولين</span>}
-                          {kind === 'communion' && r.state === 'archived' && <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-500">مؤرشف</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {q.trim().length >= 2 && ((kind === 'visit' && familyResults.length === 0) || (isPersonKind && personResults.length === 0)) && (
+                {kind === 'visit' && q.trim().length >= 2 && familyResults.length === 0 && (
                   <p className="mt-2 text-sm text-gray-500">لا توجد نتائج</p>
                 )}
               </>

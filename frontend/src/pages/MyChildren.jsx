@@ -1,4 +1,5 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Download, Plus, Search } from 'lucide-react';
 import { PageHeader, ListSkeleton } from '../components/ui.jsx';
 import { useTables, inputClass, lookupLabel } from '../data.js';
@@ -13,6 +14,7 @@ import RecordSheet from '../confession/RecordSheet.jsx';
 import HistorySheet from '../confession/HistorySheet.jsx';
 import ExportSheet from '../confession/ExportSheet.jsx';
 import AddConfessorSheet from '../confession/AddConfessorSheet.jsx';
+import { openPickSearch } from '../pickSession.js';
 
 const TABLES = ['lookup_values', 'areas', 'streets', 'buildings', 'families', 'people', 'person_events'];
 const CHIP = 'px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap border';
@@ -21,22 +23,23 @@ const CHIP = 'px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap border'
 export default function MyChildren() {
   const { data, loading } = useTables(TABLES);
   const [priestId, setPriestId] = useState('');
-  const [q, setQ] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const back = location.state?.picked;     // a person chosen in the search mode: reopen «إضافة معترف» with them
   const [period, setPeriod] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [sheet, setSheet] = useState(null);   // { type: 'add' | 'record' | 'history', row? }
-
-  const deferredQ = useDeferredValue(q);
+  const [sheet, setSheet] = useState(() => (back?.mode === 'confession' ? { type: 'add', personId: back.personId } : null));   // { type: 'add' | 'record' | 'history', row? }
+  useEffect(() => { if (back) navigate('.', { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const priests = useMemo(() => priestsOf(data.lookup_values), [data.lookup_values]);
   const all = useMemo(() => buildConfessors(data), [data]);
-  const base = useMemo(() => baseFilter(all, { priestId, q: deferredQ }), [all, priestId, deferredQ]);
+  const base = useMemo(() => baseFilter(all, { priestId, q: '' }), [all, priestId]);
   const stats = useMemo(() => statsOf(base), [base]);
   const list = useMemo(() => periodFilter(base, { period, from, to }), [base, period, from, to]);
   const range = countRange({ period, from, to });
 
   const shownList = list;
-  const sig = [priestId, deferredQ, period, from, to].join('|');
+  const sig = [priestId, period, from, to].join('|');
   const paging = usePage(sig, PAGE_SIZE);
   const totalPages = paging.pages(shownList.length);
   const priestName = (id) => { const l = data.lookup_values.find((x) => x.id === id); return l ? lookupLabel(l) : ''; };
@@ -88,7 +91,7 @@ export default function MyChildren() {
 
         <label className="flex items-center gap-2 bg-white border rounded-xl px-3">
           <Search className="w-5 h-5 text-gray-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو رقم الموبايل" className="flex-1 p-3 outline-none bg-transparent" />
+          <input readOnly onClick={() => openPickSearch({ mode: 'confession', intent: 'find', returnTo: '/my-children' })} placeholder="ابحث بالاسم أو رقم الموبايل" className="flex-1 p-3 outline-none bg-transparent cursor-pointer" />
         </label>
 
         <div className="flex gap-2 overflow-x-auto pb-1" role="tablist">
@@ -125,7 +128,7 @@ export default function MyChildren() {
       </div>
 
       {sheet?.type === 'export' && <ExportSheet total={list.length} onExport={exportList} onClose={close} />}
-      {sheet?.type === 'add' && <AddConfessorSheet data={data} priests={priests} onClose={close} />}
+      {sheet?.type === 'add' && <AddConfessorSheet data={data} priests={priests} initialPersonId={sheet.personId} onClose={close} />}
       {sheet?.type === 'record' && <RecordSheet person={sheet.row} priests={priests} canBook onClose={close} />}
       {sheet?.type === 'history' && <HistorySheet person={sheet.row} priestName={priestName} onClose={close} />}
     </div>

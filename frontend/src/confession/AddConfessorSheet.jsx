@@ -1,30 +1,25 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet.jsx';
 import PersonFields from '../components/PersonFields.jsx';
 import { Field, ErrorText } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
 import { createRow, updateRow } from '../db';
-import { inputClass, lookupLabel, newId, personFieldsFromForm, personFormDefault, searchKey, addressLookup, OTHER } from '../data.js';
+import { openPickSearch } from '../pickSession.js';
+import { inputClass, lookupLabel, newId, personFieldsFromForm, personFormDefault, OTHER } from '../data.js';
 
 const TAB = 'px-4 py-2 rounded-full text-sm font-bold border';
 
 // "إضافة معترف": pick a person who is already in a family, or make a new person without a family
-export default function AddConfessorSheet({ data, priests, onClose }) {
+export default function AddConfessorSheet({ data, priests, initialPersonId, onClose }) {
   const { user, runSync } = useAuth();
   const [mode, setMode] = useState('existing');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   // --- existing person
-  const [q, setQ] = useState('');
-  const [picked, setPicked] = useState(null);
-  const [priestId, setPriestId] = useState('');
-  const families = useMemo(() => new Map(data.families.map((f) => [f.id, f])), [data.families]);
-  const addressOf = useMemo(() => addressLookup(data), [data.families, data.buildings, data.streets, data.areas]); // eslint-disable-line react-hooks/exhaustive-deps
-  const index = useMemo(() => data.people.filter((p) => !p.deleted_at).map((p) => ({ p, key: searchKey(`${p.full_name} ${families.get(p.family_id)?.family_name || ''} ${addressOf(p.family_id)}`) })), [data.people, families, addressOf]);
-  const needle = searchKey(q);
-  const matches = needle.length < 2 ? [] : index.filter((x) => x.key.includes(needle)).slice(0, 20);
+  const [picked] = useState(() => data.people.find((p) => p.id === initialPersonId && !p.deleted_at) || null);
+  const [priestId, setPriestId] = useState(() => data.people.find((p) => p.id === initialPersonId)?.confessor_id || '');
 
   // --- new person
   const [edits, setEdits] = useState({});
@@ -64,23 +59,14 @@ export default function AddConfessorSheet({ data, priests, onClose }) {
 
           {mode === 'existing' ? (
             <>
-              <label className="flex items-center gap-2 bg-white border rounded-lg px-3">
+              <button
+                type="button"
+                onClick={() => { openPickSearch({ mode: 'confession', intent: 'add', purpose: 'sheet', returnTo: '/my-children' }); close(); }}
+                className="flex w-full items-center gap-2 rounded-lg border bg-white px-3 text-right"
+              >
                 <Search className="w-5 h-5 text-gray-400" />
-                <input value={q} onChange={(e) => { setQ(e.target.value); setPicked(null); }} placeholder="ابحث باسم الفرد أو الأسرة" className="flex-1 p-3 outline-none bg-transparent" />
-              </label>
-              {!picked && matches.length === 0 && needle.length >= 2 && <p className="text-center text-gray-500">لا توجد نتائج</p>}
-              {!picked && (
-                <ul className="divide-y bg-white rounded-xl border max-h-64 overflow-y-auto">
-                  {matches.map(({ p }) => (
-                    <li key={p.id}>
-                      <button type="button" onClick={() => { setPicked(p); setPriestId(p.confessor_id || ''); }} className="w-full text-right p-3 flex items-center justify-between">
-                        <span><span className="font-bold text-navy">{p.full_name}</span><span className="block text-xs text-gray-500">{addressOf(p.family_id) || (families.has(p.family_id) ? 'بدون عنوان' : 'بدون أسرة')}</span></span>
-                        {p.confessor_id && <span className="text-xs text-green-700">له أب اعتراف</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                <span className="flex-1 p-3 text-gray-500">{picked ? 'تغيير الشخص' : 'ابحث باسم الفرد أو الأسرة'}</span>
+              </button>
               {picked && (
                 <>
                   <p className="flex items-center gap-2 bg-green-50 text-green-800 rounded-lg p-3 font-bold"><Check className="w-5 h-5" /> {picked.full_name}</p>

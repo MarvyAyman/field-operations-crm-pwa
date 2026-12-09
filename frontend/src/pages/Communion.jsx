@@ -1,4 +1,5 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Archive, CalendarDays, Plus, Search } from 'lucide-react';
 import { ListSkeleton } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
@@ -13,6 +14,7 @@ import HistorySheet from '../communion/HistorySheet.jsx';
 import AddCommunionSheet from '../communion/AddCommunionSheet.jsx';
 import RecordSheet from '../confession/RecordSheet.jsx';
 import { updateRow } from '../db';
+import { openPickSearch } from '../pickSession.js';
 
 const TABLES = ['lookup_values', 'areas', 'streets', 'buildings', 'families', 'people', 'person_events', 'communion_members'];
 const CHIP = 'flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-bold whitespace-nowrap border';
@@ -21,21 +23,22 @@ const CHIP = 'flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-bo
 export default function Communion() {
   const { user, runSync } = useAuth();
   const { data, loading } = useTables(TABLES);
-  const [q, setQ] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const back = location.state?.picked;     // a person chosen in the search mode: reopen «إضافة متناول» with them
   const [period, setPeriod] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [showArchived, setShowArchived] = useState(false);
-  const [sheet, setSheet] = useState(null);   // { type: 'add' | 'record' | 'history' | 'archive', row? }
-
-  const deferredQ = useDeferredValue(q);
+  const [sheet, setSheet] = useState(() => (back?.mode === 'communion' ? { type: 'add', personId: back.personId } : null));   // { type: 'add' | 'record' | 'history' | 'archive', row? }
+  useEffect(() => { if (back) navigate('.', { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => buildCommunion(data), [data]);
   const active = useMemo(() => all.filter((r) => !r.archived), [all]);
   const archived = useMemo(() => all.filter((r) => r.archived), [all]);
   const stats = useMemo(() => statsOf(active), [active]);
-  const list = useMemo(() => filterRows(showArchived ? archived : active, { q: deferredQ, period: showArchived ? 'all' : period, from, to }), [showArchived, archived, active, deferredQ, period, from, to]);
+  const list = useMemo(() => filterRows(showArchived ? archived : active, { q: '', period: showArchived ? 'all' : period, from, to }), [showArchived, archived, active, period, from, to]);
 
-  const sig = [showArchived, deferredQ, period, from, to].join('|');
+  const sig = [showArchived, period, from, to].join('|');
   const paging = usePage(sig, PAGE_SIZE);
   const me = { id: user?.id, name: user?.name };
   const restore = async (row) => {
@@ -83,7 +86,7 @@ export default function Communion() {
 
         <label className="flex items-center gap-2 bg-white border rounded-2xl px-4">
           <Search className="w-5 h-5 text-gray-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في المتناولين بالاسم أو الأسرة أو المنطقة" className="flex-1 p-3.5 outline-none bg-transparent text-sm" />
+          <input readOnly onClick={() => openPickSearch({ mode: 'communion', intent: 'find', returnTo: '/communion' })} placeholder="ابحث في المتناولين بالاسم أو الأسرة أو المنطقة" className="flex-1 p-3.5 outline-none bg-transparent text-sm cursor-pointer" />
         </label>
 
         {!showArchived && (
@@ -124,7 +127,7 @@ export default function Communion() {
         <Pagination page={paging.page} pages={paging.pages(list.length)} onChange={paging.setPage} />
       </div>
 
-      {sheet?.type === 'add' && <AddCommunionSheet data={data} onClose={close} />}
+      {sheet?.type === 'add' && <AddCommunionSheet data={data} initialPersonId={sheet.personId} onClose={close} />}
       {sheet?.type === 'record' && <RecordSheet person={sheet.row} kind={KIND.communion} canBook onClose={close} />}
       {sheet?.type === 'history' && <HistorySheet row={all.find((r) => r.memberId === sheet.row.memberId) || sheet.row} onArchive={open('archive')} onClose={close} />}
       {sheet?.type === 'archive' && <ArchiveSheet row={sheet.row} lookups={data.lookup_values} onClose={close} />}
