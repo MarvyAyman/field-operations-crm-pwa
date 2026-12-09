@@ -175,7 +175,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
         read_only_fields = ['created_by']
 
     def validate_kind(self, value):
-        if value not in ('visit', 'meeting', 'communion'):
+        if value not in ('visit', 'meeting', 'communion', 'confession'):
             raise serializers.ValidationError('نوع غير معروف')
         return value
 

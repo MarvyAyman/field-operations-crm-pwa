@@ -6,7 +6,8 @@ import { useAuth } from '../auth.jsx';
 import { useTables, addressLookup } from '../data.js';
 import { updateRow } from '../db';
 import RecordSheet from '../confession/RecordSheet.jsx';
-import { KINDS, KIND_ORDER, groupByDay, timeLabel } from '../agenda/appointments.js';
+import { KINDS, KIND_ORDER, PERSON_KINDS, groupByDay, timeLabel } from '../agenda/appointments.js';
+import { priestsOf } from '../confession/confessors.js';
 
 const WEEK = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة']; // the week starts on Saturday
 const pad = (n) => String(n).padStart(2, '0');
@@ -44,7 +45,7 @@ const visitTime = (iso) => {
 
 export default function FollowUp() {
   const { user, runSync } = useAuth();
-  const { data } = useTables(['visits', 'families', 'buildings', 'streets', 'areas', 'lookup_values', 'appointments']);
+  const { data } = useTables(['visits', 'families', 'buildings', 'streets', 'areas', 'lookup_values', 'appointments', 'people']);
   const navigate = useNavigate();
   useEffect(() => { window.scrollTo(0, 0); }, []);
   const location = useLocation();
@@ -54,7 +55,9 @@ export default function FollowUp() {
   const [cursor, setCursor] = useState(() => (cameFrom ? { y: +cameFrom.slice(0, 4), m: +cameFrom.slice(5, 7) - 1 } : { y: now.getFullYear(), m: now.getMonth() }));
   const [picked, setPicked] = useState(cameFrom); // 'YYYY-MM-DD'
   const [filter, setFilter] = useState('all');   // all / visit / meeting / communion
-  const [recording, setRecording] = useState(null); // the communion appointment being recorded
+  const [recording, setRecording] = useState(null); // the communion / confession appointment being recorded
+  const [shown, setShown] = useState(() => new Set()); // calendar filter (several can be on); none on = show everything
+  const toggleShown = (k) => setShown((prev) => { const next = new Set(prev); if (next.has(k)) next.delete(k); else next.add(k); return next; });
   const [kind, setKind] = useState('month');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -190,11 +193,11 @@ export default function FollowUp() {
           </button>
         </div>
 
-        <div className="flex min-h-[22rem] min-w-0 flex-1 flex-col rounded-2xl border border-gray-200 bg-white p-2 shadow-sm">
+        <div className="flex min-w-0 flex-1 flex-col rounded-2xl border border-gray-200 bg-white p-2 shadow-sm">
           <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] border-b border-gray-100 pb-2 text-center text-[11px] text-gray-500">
             {WEEK.map((w) => <span key={w}>{w}</span>)}
           </div>
-          <div className="grid flex-1 grid-cols-[repeat(7,minmax(0,1fr))] pt-1" style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
+          <div className="grid flex-1 grid-cols-[repeat(7,minmax(0,1fr))] pt-1" style={{ gridTemplateRows: `repeat(${rows}, minmax(4.5rem, 1fr))` }}>
             {cells.map(({ key, d, out }) => {
               const hasVisit = byDay.has(key);
               const hasAppt = apptByDay.has(key);
@@ -208,16 +211,30 @@ export default function FollowUp() {
                   aria-label={`${dayTitle(cy, cm - 1, d)}${hasAppt ? ' — فيه مواعيد' : ''}${hasVisit ? ' — فيه زيارات' : ''}`}
                   className="m-0.5 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-lg font-bold"
                 >
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-full ${isToday ? 'bg-maroon text-white' : out ? 'text-gray-300' : 'text-navy'}`}>{ar(d)}</span>
-                  <span className="flex h-4 items-center justify-center gap-0.5">
-                    {hasVisit && (
-                      <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ${out ? 'bg-gold/15' : 'bg-gold/30'}`}>
-                        <Check data-tick className="h-2.5 w-2.5" strokeWidth={3.5} />
-                      </span>
-                    )}
-                    {KIND_ORDER.filter((k) => apptByDay.get(key)?.some((a) => a.kind === k && !(k === 'visit' && isDone(a)))).map((k) => (
-                      <span key={k} data-dot={k} className={`h-1.5 w-1.5 rounded-full ${KINDS[k].dot} ${out ? 'opacity-40' : ''}`} />
-                    ))}
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-full ${isToday ? 'bg-maroon text-white' : out ? 'text-gray-300' : 'text-navy'}`}>{ar(d)}</span>
+                  <span className="flex min-h-[1.375rem] flex-col items-center justify-start gap-0.5">
+                    {(() => {
+                      // everything the day holds as small marks; 4 or 5 of them go on two lines (3 over 2) so they never get squeezed
+                      const marks = [];
+                      if (hasVisit && (shown.size === 0 || shown.has('done'))) marks.push('done');
+                      for (const k of KIND_ORDER) {
+                        if ((shown.size === 0 || shown.has(k)) && apptByDay.get(key)?.some((a) => a.kind === k && !(k === 'visit' && isDone(a)))) marks.push(k);
+                      }
+                      const perRow = marks.length > 3 ? 3 : marks.length || 1;
+                      const lines = [];
+                      for (let n = 0; n < marks.length; n += perRow) lines.push(marks.slice(n, n + perRow));
+                      return lines.map((line, n) => (
+                        <span key={n} className="flex h-3.5 items-center justify-center gap-1">
+                          {line.map((k) => k === 'done' ? (
+                            <span key={k} className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ${out ? 'bg-gold/15' : 'bg-gold/30'}`}>
+                              <Check data-tick className="h-2.5 w-2.5" strokeWidth={3.5} />
+                            </span>
+                          ) : (
+                            <span key={k} data-dot={k} className={`h-2 w-2 rounded-full ${KINDS[k].dot} ${out ? 'opacity-40' : ''}`} />
+                          ))}
+                        </span>
+                      ));
+                    })()}
                   </span>
                 </button>
               );
@@ -225,9 +242,22 @@ export default function FollowUp() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-500">
-          {['visit', 'communion', 'meeting'].map((k) => <span key={k} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${KINDS[k].dot}`} />{KINDS[k].label}</span>)}
-          <span className="flex items-center gap-1.5"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-gold/30"><Check className="h-2.5 w-2.5" strokeWidth={3.5} /></span>زيارة مسجلة</span>
+        <div role="group" aria-label="تصفية التقويم" className="flex flex-wrap justify-center gap-2">
+          {[...KIND_ORDER, 'done'].map((k) => {
+            const on = shown.has(k);
+            const label = k === 'done' ? 'زيارة مسجلة' : KINDS[k].label;
+            return (
+              <button
+                key={k} type="button" aria-pressed={on} onClick={() => toggleShown(k)}
+                className={`flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-bold ${on ? 'border-navy bg-navy text-white' : 'border-gray-200 bg-white text-navy'}`}
+              >
+                {k === 'done'
+                  ? <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gold/40 text-navy"><Check className="h-3 w-3" strokeWidth={3.5} /></span>
+                  : <span className={`h-3 w-3 rounded-full ${KINDS[k].dot}`} />}
+                {label}
+              </button>
+            );
+          })}
         </div>
 
         <section aria-label="ملخص الفترة" className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
@@ -277,7 +307,7 @@ export default function FollowUp() {
                   const to = a.kind === 'visit' && a.family_id ? `/family/${a.family_id}` : `/agenda/${a.id}`;
                   // the tick: communion -> record it; the others -> done / not done (a visit I registered counts as done by itself)
                   const onTick = () => {
-                    if (done) { if (a.status === 'done') markDone(a, false); } else if (a.kind === 'communion' && a.person_id) setRecording(a); else markDone(a, true);
+                    if (done) { if (a.status === 'done') markDone(a, false); } else if (PERSON_KINDS.includes(a.kind) && a.person_id) setRecording(a); else markDone(a, true);
                   };
                   return (
                     <li key={a.id} data-appt={a.kind} className={`flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm `}>
@@ -293,7 +323,7 @@ export default function FollowUp() {
                       {a.kind !== 'visit' && (
                         <button
                           type="button" onClick={onTick} data-tick-appt
-                          aria-label={done ? 'تمّ' : a.kind === 'communion' ? 'تسجيل مناولة' : 'تعليم كمُنجز'}
+                          aria-label={done ? 'تمّ' : a.kind === 'communion' ? 'تسجيل مناولة' : a.kind === 'confession' ? 'تسجيل اعتراف' : 'تعليم كمُنجز'}
                           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 ${done ? 'border-navy bg-navy text-white' : 'border-gray-300 bg-white text-gray-300'}`}
                         >
                           <Check className="h-5 w-5" strokeWidth={3} />
@@ -340,8 +370,9 @@ export default function FollowUp() {
 
       {recording && (
         <RecordSheet
-          person={{ id: recording.person_id, name: recording.title || '' }}
-          kind="communion"
+          person={{ id: recording.person_id, name: recording.title || '', priestId: data.people.find((p) => p.id === recording.person_id)?.confessor_id || '' }}
+          priests={priestsOf(data.lookup_values)}
+          kind={recording.kind}
           onClose={() => setRecording(null)}
           onSaved={() => markDone(recording, true)}
         />

@@ -5,6 +5,7 @@ import { useOnline } from './online.js';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import GlobalSearch from './components/GlobalSearch.jsx';
 import BottomNav from './components/BottomNav.jsx';
+import AutoRecorder from './components/AutoRecorder.jsx';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Area from './pages/Area';
@@ -52,6 +53,7 @@ function Shell() {
   return (
     <>
       <GlobalSearch />
+      {user && <AutoRecorder />}
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={protect(<Home />)} />

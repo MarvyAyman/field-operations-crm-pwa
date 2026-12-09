@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { LogOut, Minus, Plus, ShieldAlert } from 'lucide-react';
+import { CalendarCheck, LogOut, Minus, Plus, ShieldAlert } from 'lucide-react';
+import { isAutoOn, setAutoOn } from '../agenda/autoRecord.js';
 import BottomSheet from './BottomSheet.jsx';
 import PriestAvatar from './PriestAvatar.jsx';
 import { useAuth } from '../auth.jsx';
@@ -9,6 +10,7 @@ import { FONT_LEVELS, getFontLevel, setFontLevel } from '../fontSize.js';
 export default function AccountSheet({ onClose, onLogout }) {
   const { user, setDeleteMode } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(isAutoOn);
   const toggleDelete = async () => { setBusy(true); try { await setDeleteMode(!user.delete_mode); } catch { window.alert('تعذّر تغيير الإعداد. تأكد من اتصالك بالإنترنت.'); } setBusy(false); };
   const [level, setLevel] = useState(getFontLevel);
   const change = (d) => setLevel(setFontLevel(level + d));
@@ -36,6 +38,20 @@ export default function AccountSheet({ onClose, onLogout }) {
               <button type="button" onClick={() => change(-1)} disabled={level === 0} aria-label="تصغير الخط" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white shadow-sm disabled:opacity-40"><Minus className="w-5 h-5" /></button>
             </div>
           </div>
+
+          <button
+            type="button" role="switch" aria-checked={auto} onClick={() => { setAutoOn(!auto); setAuto(!auto); }}
+            className={`flex w-full items-center gap-3 rounded-2xl p-3 text-right ${auto ? 'bg-gold/15 ring-1 ring-gold/50' : 'bg-gray-50'}`}
+          >
+            <CalendarCheck className={`h-6 w-6 shrink-0 ${auto ? 'text-maroon' : 'text-gray-400'}`} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-navy">تسجيل المواعيد تلقائيًا</span>
+              <span className="block text-sm text-gray-500">{auto ? 'تُسجَّل المناولة والاعتراف والاجتماع عند حلول موعدها (ما عدا تسجيل الزيارة)' : 'متوقف: سجّل بنفسك من «مواعيدي»'}</span>
+            </span>
+            <span className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${auto ? 'bg-maroon' : 'bg-gray-300'}`}>
+              <span className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${auto ? '-translate-x-5' : ''}`} />
+            </span>
+          </button>
 
           {user?.can_delete_locations && (
             <div>

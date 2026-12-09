@@ -126,7 +126,7 @@ export default function MyChildren() {
 
       {sheet?.type === 'export' && <ExportSheet total={list.length} onExport={exportList} onClose={close} />}
       {sheet?.type === 'add' && <AddConfessorSheet data={data} priests={priests} onClose={close} />}
-      {sheet?.type === 'record' && <RecordSheet person={sheet.row} priests={priests} onClose={close} />}
+      {sheet?.type === 'record' && <RecordSheet person={sheet.row} priests={priests} canBook onClose={close} />}
       {sheet?.type === 'history' && <HistorySheet person={sheet.row} priestName={priestName} onClose={close} />}
     </div>
   );

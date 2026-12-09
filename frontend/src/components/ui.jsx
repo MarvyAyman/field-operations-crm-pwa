@@ -120,12 +120,12 @@ export function TickBox({ checked }) {
 }
 
 // header button: start / stop select mode
-export function SelectToggle({ on, onClick }) {
+export function SelectToggle({ on, onClick, label = 'تحديد للنقل' }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={on ? 'إنهاء التحديد' : 'تحديد للنقل'}
+      aria-label={on ? 'إنهاء التحديد' : label}
       className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold bg-maroon"
     >
       {on ? <X className="h-6 w-6 text-gold" /> : <ListChecks className="h-6 w-6 text-gold" />}

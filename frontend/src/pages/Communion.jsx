@@ -125,7 +125,7 @@ export default function Communion() {
       </div>
 
       {sheet?.type === 'add' && <AddCommunionSheet data={data} onClose={close} />}
-      {sheet?.type === 'record' && <RecordSheet person={sheet.row} kind={KIND.communion} onClose={close} />}
+      {sheet?.type === 'record' && <RecordSheet person={sheet.row} kind={KIND.communion} canBook onClose={close} />}
       {sheet?.type === 'history' && <HistorySheet row={all.find((r) => r.memberId === sheet.row.memberId) || sheet.row} onArchive={open('archive')} onClose={close} />}
       {sheet?.type === 'archive' && <ArchiveSheet row={sheet.row} lookups={data.lookup_values} onClose={close} />}
     </div>

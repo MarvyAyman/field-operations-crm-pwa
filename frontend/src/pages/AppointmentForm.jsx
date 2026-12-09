@@ -6,7 +6,8 @@ import { createRow, updateRow, deleteRow } from '../db';
 import { useTables, newId, today, inputClass, addressLookup } from '../data.js';
 import { INDEX_TABLES, cachedIndex, runSearch, tokensOf } from '../searchIndex.js';
 import { applyCommunionTick } from '../communion/membership.js';
-import { KINDS, KIND_ORDER, hhmm, nextHalfHour, cachedPersonIndex, findPeople } from '../agenda/appointments.js';
+import { KINDS, KIND_ORDER, PERSON_KINDS, hhmm, nextHalfHour, cachedPersonIndex, findPeople } from '../agenda/appointments.js';
+import { priestsOf } from '../confession/confessors.js';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { PageHeader, Field, ErrorText, Loading, NotFound } from '../components/ui.jsx';
 
@@ -26,6 +27,7 @@ export default function AppointmentForm() {
 
   const [edits, setEdits] = useState({});
   const [q, setQ] = useState('');
+  const [priestPick, setPriestPick] = useState('');
   const [confirm, setConfirm] = useState(null);   // a person who is not in the communion list yet
   const [saved, setSaved] = useState(0);          // appointments saved with "save and add another"
   const [error, setError] = useState('');
@@ -52,6 +54,8 @@ export default function AppointmentForm() {
   const familyId = get('familyId');
   const personId = get('personId');
   const addressOf = useMemo(() => addressLookup(data), [data.families, data.buildings, data.streets, data.areas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isPersonKind = PERSON_KINDS.includes(kind);
+  const priests = priestsOf(data.lookup_values);
   const family = data.families.find((f) => f.id === familyId);
   const person = data.people.find((p) => p.id === personId);
   // ---- visit: the app's global search (families, members, phones, addresses, notes)
@@ -62,38 +66,40 @@ export default function AppointmentForm() {
 
   // ---- communion: everyone, the people already in the list first
   const tokens = tokensOf(dq);
-  const personResults = kind === 'communion' && !personId && tokens.length > 0 && dq.trim().length >= 2
-    ? findPeople(cachedPersonIndex(data), tokens)
+  const personResults = isPersonKind && !personId && tokens.length > 0 && dq.trim().length >= 2
+    ? findPeople(cachedPersonIndex(data), tokens, 20, kind)
     : [];
 
   if (loading) return <Loading />;
   if (editing && !original) return <NotFound back="/follow-up" backState={{ day: location.state?.from ?? null }} />;
 
-  const chooseKind = (k) => { if (k !== kind) { put({ kind: k, familyId: '', personId: '', addToList: false }); setQ(''); setError(''); } };
+  const chooseKind = (k) => { if (k !== kind) { put({ kind: k, familyId: '', personId: '', addToList: false, addPriestId: '' }); setQ(''); setError(''); } };
   const pickPerson = (row) => {
+    if (kind === 'confession') { if (row.conf) put({ personId: row.p.id, addPriestId: '' }); else setConfirm(row); return; }
     if (row.state === 'active') put({ personId: row.p.id, addToList: false });
     else setConfirm(row);
   };
-  const clearTarget = () => { put({ familyId: '', personId: '', addToList: false }); setQ(''); setTimeout(() => searchRef.current?.focus(), 50); };
+  const clearTarget = () => { put({ familyId: '', personId: '', addToList: false, addPriestId: '' }); setQ(''); setTimeout(() => searchRef.current?.focus(), 50); };
 
   const save = async (again) => {
     setError('');
     if (!get('date')) return setError('اختر تاريخ الموعد');
     if (kind === 'visit' && !family) return setError('اختر الأسرة');
-    if (kind === 'communion' && !person) return setError('اختر الشخص');
+    if (isPersonKind && !person) return setError('اختر الشخص');
     if (kind === 'meeting' && !get('title').trim()) return setError('اكتب عنوان الاجتماع');
     setSaving(true);
     try {
       const fields = {
         kind, starts_on: get('date'), starts_time: get('time') || null, note: get('note').trim() || null,
-        family_id: kind === 'visit' ? family.id : kind === 'communion' ? person.family_id || null : null,
-        person_id: kind === 'communion' ? person.id : null,
-        title: kind === 'visit' ? family.family_name : kind === 'communion' ? person.full_name : get('title').trim(),
+        family_id: kind === 'visit' ? family.id : isPersonKind ? person.family_id || null : null,
+        person_id: isPersonKind ? person.id : null,
+        title: kind === 'visit' ? family.family_name : isPersonKind ? person.full_name : get('title').trim(),
         place: kind === 'meeting' ? get('place').trim() || null : null,
       };
       if (kind === 'communion' && get('addToList')) {
         await applyCommunionTick({ personId: person.id, wanted: true, members: data.communion_members, churchId: user?.church_id });
       }
+      if (kind === 'confession' && get('addPriestId')) await updateRow('people', person.id, { confessor_id: get('addPriestId') });
       if (editing) await updateRow('appointments', original.id, fields);
       else {
         const now = new Date().toISOString();
@@ -126,7 +132,7 @@ export default function AppointmentForm() {
   // the chosen family / person, shown as a card with an X
   const chosen = kind === 'visit' && family
     ? { name: `أسرة ${family.family_name}`, sub: addressOf(family.id), Icon: Users }
-    : kind === 'communion' && person ? { name: person.full_name, sub: addressOf(person.family_id), Icon: Users } : null;
+    : isPersonKind && person ? { name: person.full_name, sub: addressOf(person.family_id), Icon: Users } : null;
 
   return (
     <div className="min-h-dvh pb-10">
@@ -141,16 +147,16 @@ export default function AppointmentForm() {
 
         <section>
           <h2 className="mb-2 font-bold text-navy">نوع الموعد</h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-2">
             {KIND_ORDER.map((k) => {
               const { label, Icon } = KINDS[k];
               const on = kind === k;
               return (
                 <button
                   key={k} type="button" onClick={() => chooseKind(k)} aria-pressed={on}
-                  className={`flex flex-col items-center gap-2 rounded-2xl border-2 bg-white p-3 font-bold shadow-sm ${on ? 'border-maroon bg-maroon/5 text-maroon' : 'border-transparent text-navy'}`}
+                  className={`flex flex-col items-center gap-2 rounded-2xl border-2 bg-white px-1 py-3 text-sm font-bold shadow-sm ${on ? 'border-maroon bg-maroon/5 text-maroon' : 'border-transparent text-navy'}`}
                 >
-                  <Icon className="h-9 w-9" />
+                  <Icon className="h-8 w-8" />
                   {label}
                 </button>
               );
@@ -184,6 +190,7 @@ export default function AppointmentForm() {
                   <p className="truncate font-bold text-navy">{chosen.name}</p>
                   {chosen.sub && <p className="truncate text-xs text-gray-500">{chosen.sub}</p>}
                   {kind === 'communion' && get('addToList') && <p className="mt-0.5 text-xs font-bold text-green-700">سيُضاف إلى المتناولين عند الحفظ</p>}
+                  {kind === 'confession' && get('addPriestId') && <p className="mt-0.5 text-xs font-bold text-green-700">سيُضاف إلى سجل الاعتراف عند الحفظ</p>}
                 </div>
                 <chosen.Icon className="h-7 w-7 shrink-0 text-maroon" />
               </div>
@@ -210,7 +217,7 @@ export default function AppointmentForm() {
                     ))}
                   </ul>
                 )}
-                {kind === 'communion' && personResults.length > 0 && (
+                {isPersonKind && personResults.length > 0 && (
                   <ul className="mt-2 space-y-2">
                     {personResults.map((r) => (
                       <li key={r.p.id}>
@@ -219,14 +226,15 @@ export default function AppointmentForm() {
                             <span className="block truncate font-bold text-navy">{r.p.full_name}</span>
                             <span className="block truncate text-xs text-gray-500">{r.address || 'بدون عنوان'}</span>
                           </span>
-                          {r.state === 'active' && <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-700">في المتناولين</span>}
-                          {r.state === 'archived' && <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-500">مؤرشف</span>}
+                          {kind === 'confession' && r.conf && <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-700">في سجل الاعتراف</span>}
+                          {kind === 'communion' && r.state === 'active' && <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-xs font-bold text-green-700">في المتناولين</span>}
+                          {kind === 'communion' && r.state === 'archived' && <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-500">مؤرشف</span>}
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
-                {q.trim().length >= 2 && ((kind === 'visit' && familyResults.length === 0) || (kind === 'communion' && personResults.length === 0)) && (
+                {q.trim().length >= 2 && ((kind === 'visit' && familyResults.length === 0) || (isPersonKind && personResults.length === 0)) && (
                   <p className="mt-2 text-sm text-gray-500">لا توجد نتائج</p>
                 )}
               </>
@@ -251,7 +259,7 @@ export default function AppointmentForm() {
         )}
       </main>
 
-      {confirm && (
+      {confirm && kind === 'communion' && (
         <BottomSheet title="إضافة إلى المتناولين؟" onClose={() => setConfirm(null)}>
           {(close) => (
             <div className="space-y-3 pb-2">
@@ -261,7 +269,22 @@ export default function AppointmentForm() {
                 {' '}هل تريد {confirm.state === 'archived' ? 'إعادته إلى' : 'إضافته إلى'} قائمة المتناولين مع هذا الموعد؟
               </p>
               <button type="button" onClick={() => { put({ personId: confirm.p.id, addToList: true }); close(); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-maroon p-4 font-bold text-white"><Check className="h-5 w-5" />نعم، أضفه للمتناولين</button>
-              <button type="button" onClick={() => { put({ personId: confirm.p.id, addToList: false }); close(); }} className="w-full rounded-xl border-2 border-gray-300 bg-white p-3.5 font-bold text-gray-600">موعد فقط بدون إضافة</button>
+            </div>
+          )}
+        </BottomSheet>
+      )}
+      {confirm && kind === 'confession' && (
+        <BottomSheet title="إضافة إلى سجل الاعتراف؟" onClose={() => { setConfirm(null); setPriestPick(''); }}>
+          {(close) => (
+            <div className="space-y-3 pb-2">
+              <p className="text-navy">
+                <span className="font-bold">{confirm.p.full_name}</span> غير موجود في سجل الاعتراف. اختر أب الاعتراف لإضافته مع هذا الموعد.
+              </p>
+              <select value={priestPick} onChange={(e) => setPriestPick(e.target.value)} aria-label="أب الاعتراف" className={inputClass}>
+                <option value="">اختر أب الاعتراف</option>
+                {priests.map((pr) => <option key={pr.id} value={pr.id}>{pr.label}</option>)}
+              </select>
+              <button type="button" disabled={!priestPick} onClick={() => { put({ personId: confirm.p.id, addPriestId: priestPick }); setPriestPick(''); close(); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-maroon p-4 font-bold text-white disabled:opacity-40"><Check className="h-5 w-5" />نعم، أضفه لسجل الاعتراف</button>
             </div>
           )}
         </BottomSheet>

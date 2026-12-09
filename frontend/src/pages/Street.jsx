@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Plus, MapPin, Navigation, Loader2, X } from 'lucide-react';
 import { useTables, placeCrumbs } from '../data.js';
+import { useAuth } from '../auth.jsx';
+import { deleteTree } from '../db';
+import DeleteTreeSheet from '../components/DeleteTreeSheet.jsx';
+import { treeCounts, treeLines } from '../deleteTree.js';
 import { PageHeader, ListLink, Loading, NotFound, PendingBadge, TickBox, SelectToggle } from '../components/ui.jsx';
 import SelectionBar from '../components/SelectionBar.jsx';
 import MoveSheet from '../components/MoveSheet.jsx';
@@ -104,7 +108,9 @@ function BuildingRow({ b, selecting, checked, onToggle }) {
 // Buildings of one street
 export default function Street() {
   const { streetId } = useParams();
-  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families']);
+  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families', 'people']);
+  const { user, runSync } = useAuth();
+  const [wiping, setWiping] = useState(false);
 
   const street = data.streets.find((s) => s.id === streetId);
   const sel = useSelection();
@@ -159,6 +165,20 @@ export default function Street() {
           onAll={() => sel.setAll(buildings.map((b) => b.id))}
           onNone={() => sel.setAll([])}
           onMove={() => setMoving(true)}
+          onDelete={user?.delete_mode ? () => setWiping(true) : undefined}
+        />
+      )}
+      {wiping && (
+        <DeleteTreeSheet
+          title={`حذف ${arNum(sel.ids.size)} ${sel.ids.size === 1 ? 'مبنى' : 'مبانٍ'}؟`}
+          lines={treeLines(treeCounts(data, { buildingIds: [...sel.ids] }))}
+          confirmLabel="حذف المحدد وكل ما فيه"
+          onClose={() => setWiping(false)}
+          onConfirm={async () => {
+            const n = sel.ids.size;
+            for (const id of sel.ids) await deleteTree('buildings', id);
+            runSync(); sel.stop(); setDone(`تم حذف ${arNum(n)} ${n === 1 ? 'مبنى' : 'مبانٍ'}`);
+          }}
         />
       )}
       {moving && (

@@ -5,7 +5,11 @@ import { useAuth } from '../auth.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { updateRow, deleteTree } from '../db';
 import { useTables, areaLabel, searchKey } from '../data.js';
-import { PageHeader, ListLink, Loading, NotFound } from '../components/ui.jsx';
+import { PageHeader, ListLink, Loading, NotFound, TickBox, SelectToggle } from '../components/ui.jsx';
+import SelectionBar from '../components/SelectionBar.jsx';
+import DeleteTreeSheet from '../components/DeleteTreeSheet.jsx';
+import { useSelection, arNum } from '../useSelection.js';
+import { treeCounts, treeLines } from '../deleteTree.js';
 
 const ar = (n) => Number(n).toLocaleString('ar-EG', { useGrouping: false });
 
@@ -87,7 +91,11 @@ function StreetSheet({ street, siblings, onDone }) {
 // Streets of one region
 export default function Area() {
   const { areaId } = useParams();
-  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families']);
+  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families', 'people']);
+  const { user, runSync } = useAuth();
+  const sel = useSelection();   // select streets to delete (admins with the delete mode on)
+  const [wiping, setWiping] = useState(false);
+  const [done, setDone] = useState('');
 
   const area = data.areas.find((a) => a.id === areaId);
   // view-only by default; the pencil switches street editing on (leaving the page switches it off)
@@ -114,9 +122,15 @@ export default function Area() {
 
   return (
     <div className="pb-32">
-      <PageHeader title={areaLabel(area)} subtitle={`${streets.length} شارع`} back="/" />
+      <PageHeader
+        title={areaLabel(area)}
+        subtitle={sel.on ? `تم تحديد ${arNum(sel.ids.size)} من ${arNum(streets.length)}` : `${streets.length} شارع`}
+        back="/"
+        action={user?.delete_mode && streets.length > 0 ? <SelectToggle on={sel.on} onClick={sel.on ? sel.stop : sel.start} label="تحديد للحذف" /> : null}
+      />
       <div className="p-4 space-y-3">
-        {streets.length > 0 && (
+        {done && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm font-bold text-green-800">{done}</p>}
+        {streets.length > 0 && !sel.on && (
           <div className="flex items-center justify-between">
             <p className="text-sm text-gray-500">{editMode ? 'اضغط على الشارع لتعديل اسمه أو حذفه' : ''}</p>
             <button
@@ -133,7 +147,18 @@ export default function Area() {
           </div>
         )}
         {streets.length === 0 && <p className="text-center text-gray-500">{area.kind === 'other_church' ? 'لا توجد شوارع مسجلة لهذه الكنيسة' : 'لا توجد شوارع في هذه المنطقة'}</p>}
-        {streets.map((s) => editMode ? (
+        {streets.map((s) => sel.on ? (
+          <button
+            key={s.id} type="button" onClick={() => sel.toggle(s.id)} aria-pressed={sel.ids.has(s.id)}
+            className={`flex w-full items-center gap-3 rounded-xl border-2 bg-white p-4 text-right shadow-sm ${sel.ids.has(s.id) ? 'border-maroon bg-maroon/5' : 'border-transparent'}`}
+          >
+            <TickBox checked={sel.ids.has(s.id)} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-lg text-navy">{s.name}</span>
+              <span className="block text-sm text-gray-500">{s.buildingCount} مبنى · {s.familyCount} أسرة</span>
+            </span>
+          </button>
+        ) : editMode ? (
           <button
             key={s.id}
             type="button"
@@ -155,6 +180,26 @@ export default function Area() {
           </ListLink>
         ))}
       </div>
+      {sel.on && (
+        <SelectionBar
+          count={sel.ids.size} total={streets.length} noun="شوارع"
+          onAll={() => sel.setAll(streets.map((s) => s.id))} onNone={() => sel.setAll([])}
+          onDelete={() => setWiping(true)}
+        />
+      )}
+      {wiping && (
+        <DeleteTreeSheet
+          title={`حذف ${arNum(sel.ids.size)} ${sel.ids.size === 1 ? 'شارع' : 'شوارع'}؟`}
+          lines={treeLines(treeCounts(data, { streetIds: [...sel.ids] }), { streets: sel.ids.size })}
+          confirmLabel="حذف المحدد وكل ما فيه"
+          onClose={() => setWiping(false)}
+          onConfirm={async () => {
+            const n = sel.ids.size;
+            for (const id of sel.ids) await deleteTree('streets', id);
+            runSync(); sel.stop(); setDone(`تم حذف ${arNum(n)} ${n === 1 ? 'شارع' : 'شوارع'}`);
+          }}
+        />
+      )}
       {editing && <StreetSheet street={editing} siblings={streets} onDone={() => setEditing(null)} />}
     </div>
   );
