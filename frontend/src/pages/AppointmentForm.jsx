@@ -29,7 +29,7 @@ export default function AppointmentForm() {
   const back = location.state?.picked;     // a person chosen in the search mode, coming back with the unfinished form
   const draft = location.state?.draft;
   const [edits, setEdits] = useState(() => (back && draft ? { ...draft } : {}));
-  const handled = useRef(false);
+  const handledKey = useRef(null);   // the form stays mounted between searches: each return (a new location key) is handled once
   const [priestPick, setPriestPick] = useState('');
   const [confirm, setConfirm] = useState(null);   // a person who is not in the communion list yet
   const [saved, setSaved] = useState(0);          // appointments saved with "save and add another"
@@ -63,8 +63,8 @@ export default function AppointmentForm() {
   // ---- visit: the app's global search (families, members, phones, addresses, notes)
   // coming back from the search mode with a person: choose them (a person outside the list asks first)
   useEffect(() => {
-    if (!back || loading || handled.current) return;
-    handled.current = true;
+    if (!back || loading || handledKey.current === location.key) return;
+    handledKey.current = location.key;
     const row = back.personId ? cachedPersonIndex(data).find((x) => x.p.id === back.personId) : null;
     queueMicrotask(() => {   // after the render: the state is chosen from the outside result
       if (back.familyId) { put({ familyId: back.familyId }); return; }
@@ -73,7 +73,7 @@ export default function AppointmentForm() {
       else setConfirm(row);
     });
     navigate(location.pathname + location.search, { replace: true, state: { from: draft?.from ?? null } });
-  }, [back, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [back, loading, location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <Loading />;
   if (editing && !original) return <NotFound back="/follow-up" backState={{ day: location.state?.from ?? null }} />;
@@ -230,7 +230,7 @@ export default function AppointmentForm() {
             <div className="space-y-3 pb-2">
               <p className="text-navy">
                 <span className="font-bold">{confirm.p.full_name}</span>{' '}
-                {confirm.state === 'archived' ? 'في قائمة المؤرشفين.' : 'غير موجود في قائمة المتناولين.'}
+                {confirm.state === 'archived' ? <span className="font-bold text-amber-700">في قائمة المؤرشفين.</span> : 'غير موجود في قائمة المتناولين.'}
                 {' '}هل تريد {confirm.state === 'archived' ? 'إعادته إلى' : 'إضافته إلى'} قائمة المتناولين مع هذا الموعد؟
               </p>
               <button type="button" onClick={() => { put({ personId: confirm.p.id, addToList: true }); close(); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-maroon p-4 font-bold text-white"><Check className="h-5 w-5" />نعم، أضفه للمتناولين</button>

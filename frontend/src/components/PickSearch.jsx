@@ -130,7 +130,7 @@ export default function PickSearch({ pick, onClose }) {
                         <span className="block font-bold text-navy">{r.p.full_name}</span>
                         <span className="block text-sm text-gray-500">{r.address || (r.p.family_id ? 'بدون عنوان' : 'بدون أسرة')}</span>
                         {!visit && listed(r) && <span className="text-xs font-bold text-green-700">{communion ? 'في قائمة المتناولين' : 'في سجل الاعتراف'}</span>}
-                        {!visit && communion && r.state === 'archived' && <span className="text-xs text-gray-500">مؤرشف</span>}
+                        {!visit && communion && r.state === 'archived' && <span className="text-xs font-bold text-amber-700">مؤرشف</span>}
                       </span>
                       {!visit && !choose && r.p.family_id && (
                         <Link to={`/family/${r.p.family_id}`} onClick={onClose} className="shrink-0 rounded-lg border border-navy/20 px-3 py-2 text-xs font-bold text-navy">الأسرة</Link>
