@@ -1,10 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Clock, Search, Trash2, X, Check, Users } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { createRow, updateRow, deleteRow } from '../db';
 import { useTables, newId, today, inputClass, addressLookup } from '../data.js';
-import { INDEX_TABLES, cachedIndex, runSearch } from '../searchIndex.js';
+import { INDEX_TABLES } from '../searchIndex.js';
 import { applyCommunionTick } from '../communion/membership.js';
 import { KINDS, KIND_ORDER, PERSON_KINDS, hhmm, nextHalfHour, cachedPersonIndex } from '../agenda/appointments.js';
 import { priestsOf } from '../confession/confessors.js';
@@ -30,13 +30,11 @@ export default function AppointmentForm() {
   const draft = location.state?.draft;
   const [edits, setEdits] = useState(() => (back && draft ? { ...draft } : {}));
   const handled = useRef(false);
-  const [q, setQ] = useState('');
   const [priestPick, setPriestPick] = useState('');
   const [confirm, setConfirm] = useState(null);   // a person who is not in the communion list yet
   const [saved, setSaved] = useState(0);          // appointments saved with "save and add another"
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const searchRef = useRef(null);
 
   // what the form shows: my edit, else the saved appointment, else the link's prefill, else the default
   const qKind = params.get('kind');
@@ -63,17 +61,13 @@ export default function AppointmentForm() {
   const family = data.families.find((f) => f.id === familyId);
   const person = data.people.find((p) => p.id === personId);
   // ---- visit: the app's global search (families, members, phones, addresses, notes)
-  const dq = useDeferredValue(q);   // typing stays smooth, the list follows a moment later
-  const familyResults = kind === 'visit' && !familyId && dq.trim().length >= 2
-    ? (runSearch(cachedIndex(data), dq, { filter: 'all', maxFamilies: 10 })?.families || []).slice(0, 10)
-    : [];
-
   // coming back from the search mode with a person: choose them (a person outside the list asks first)
   useEffect(() => {
     if (!back || loading || handled.current) return;
     handled.current = true;
-    const row = cachedPersonIndex(data).find((x) => x.p.id === back.personId);
+    const row = back.personId ? cachedPersonIndex(data).find((x) => x.p.id === back.personId) : null;
     queueMicrotask(() => {   // after the render: the state is chosen from the outside result
+      if (back.familyId) { put({ familyId: back.familyId }); return; }
       if (!row) return;
       if (kind === 'confession' ? row.conf : row.state === 'active') put({ personId: row.p.id, addToList: false, addPriestId: '' });
       else setConfirm(row);
@@ -84,8 +78,8 @@ export default function AppointmentForm() {
   if (loading) return <Loading />;
   if (editing && !original) return <NotFound back="/follow-up" backState={{ day: location.state?.from ?? null }} />;
 
-  const chooseKind = (k) => { if (k !== kind) { put({ kind: k, familyId: '', personId: '', addToList: false, addPriestId: '' }); setQ(''); setError(''); } };
-  const clearTarget = () => { put({ familyId: '', personId: '', addToList: false, addPriestId: '' }); setQ(''); setTimeout(() => searchRef.current?.focus(), 50); };
+  const chooseKind = (k) => { if (k !== kind) { put({ kind: k, familyId: '', personId: '', addToList: false, addPriestId: '' }); setError(''); } };
+  const clearTarget = () => { put({ familyId: '', personId: '', addToList: false, addPriestId: '' }); };
 
   const save = async (again) => {
     setError('');
@@ -115,11 +109,9 @@ export default function AppointmentForm() {
       if (again) {
         // same type (and the same day): everything else starts empty, e.g. several communions in a row
         setEdits({ kind, date: get('date') });
-        setQ('');
         setSaved((n) => n + 1);
         setSaving(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        setTimeout(() => searchRef.current?.focus({ preventScroll: true }), 80);
       } else navigate('/follow-up', { state: { day: get('date') }, replace: true });
     } catch (err) {
       console.error(err);
@@ -202,41 +194,14 @@ export default function AppointmentForm() {
               </div>
             ) : (
               <>
-                {isPersonKind ? (
-                  <button
-                    type="button"
-                    onClick={() => openPickSearch({ mode: kind, intent: 'add', purpose: 'agenda', returnTo: location.pathname + location.search, draft: { ...edits, kind, from: location.state?.from ?? null } })}
-                    className="flex w-full items-center gap-2 rounded-xl bg-white p-3 text-right shadow-sm"
-                  >
-                    <Search className="h-5 w-5 text-gray-400" />
-                    <span className="min-w-0 flex-1 text-gray-500">ابحث عن اسم الشخص</span>
-                  </button>
-                ) : (
-                <label className="flex items-center gap-2 rounded-xl bg-white p-3 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => openPickSearch({ mode: kind, intent: 'add', purpose: 'agenda', returnTo: location.pathname + location.search, draft: { ...edits, kind, from: location.state?.from ?? null } })}
+                  className="flex w-full items-center gap-2 rounded-xl bg-white p-3 text-right shadow-sm"
+                >
                   <Search className="h-5 w-5 text-gray-400" />
-                  <input
-                    ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)}
-                    placeholder={kind === 'visit' ? 'ابحث عن أسرة أو شخص أو عنوان أو تليفون' : 'ابحث عن اسم الشخص'}
-                    className="min-w-0 flex-1 bg-transparent outline-none"
-                  />
-                </label>
-                )}
-                {kind === 'visit' && familyResults.length > 0 && (
-                  <ul className="mt-2 space-y-2">
-                    {familyResults.map((f) => (
-                      <li key={f.id}>
-                        <button type="button" onClick={() => { put({ familyId: f.id }); setQ(''); }} className="block w-full rounded-xl bg-white p-3 text-right shadow-sm">
-                          <span className="block font-bold text-navy">{f.name}</span>
-                          {f.address && <span className="block text-xs text-gray-500">{f.address}</span>}
-                          {f.snippets?.[0] && <span className="block text-xs text-gray-600">{f.snippets[0].label && `${f.snippets[0].label}: `}{f.snippets[0].text}</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {kind === 'visit' && q.trim().length >= 2 && familyResults.length === 0 && (
-                  <p className="mt-2 text-sm text-gray-500">لا توجد نتائج</p>
-                )}
+                  <span className="min-w-0 flex-1 text-gray-500">{kind === 'visit' ? 'ابحث عن أسرة أو شخص أو عنوان' : 'ابحث عن اسم الشخص'}</span>
+                </button>
               </>
             )}
           </section>

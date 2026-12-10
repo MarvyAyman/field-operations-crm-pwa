@@ -31,7 +31,7 @@ export default function BottomNav() {
   const { pathname } = useLocation();
   // the heavy screens' tables are read in the background right after the first screen is up
   useEffect(() => {
-    if (user) prewarmTables(['lookup_values', 'people', 'person_events', 'communion_members', 'families', 'buildings', 'streets', 'areas'], syncVersion);
+    if (user) prewarmTables(['lookup_values', 'people', 'person_events', 'communion_members', 'families', 'buildings', 'streets', 'areas']);
   }, [user, syncVersion]);
   if (!user || pathname === '/family/add' || pathname === '/building/add' || !is(SHOWN, pathname)) return null;
   const home = is(HOME_GROUP, pathname);

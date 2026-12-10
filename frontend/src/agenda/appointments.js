@@ -70,6 +70,11 @@ export function cachedPersonIndex(data) {
 // people matching every word, each in name order (20 at most). Communion: those in the list first, then archived, then the rest.
 // Confession: those already in the confession record first.
 export function findPeople(index, tokens, limit = 20, kind = 'communion') {
+  if (kind === 'visit') {   // no preferred order: just the first matches
+    const out = [];
+    for (const x of index) { if (out.length >= limit) break; if (tokens.every((t) => x.key.includes(t))) out.push(x); }
+    return out;
+  }
   if (kind === 'confession') {
     const yes = [];
     const no = [];

@@ -217,7 +217,9 @@ const listeners = new Set();
 // app slow once the data grew). `allVer` = something changed everywhere (or a table is unknown).
 let allVer = 0;
 const tableVer = new Map();
-const verOf = (table, sync) => `${sync}:${allVer}:${tableVer.get(table) || 0}`;
+// the version of a table: only a real change to THAT table (or to everything) makes a screen re-read it.
+// (the sync counter used to be part of this, so every sync made every screen re-read every table it shows)
+const verOf = (table) => `${allVer}:${tableVer.get(table) || 0}`;
 if (typeof window !== 'undefined') {
   window.addEventListener(LOCAL_CHANGE_EVENT, (e) => { // registered first, so it runs before the hooks' own listeners
     localVersion += 1;
@@ -231,7 +233,7 @@ if (typeof window !== 'undefined') {
 // Only tables that are not in the cache yet are read; later changes are refreshed by the screens themselves.
 const idle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 300));
 let prewarming = false;
-export function prewarmTables(names, sync) {
+export function prewarmTables(names) {
   if (prewarming) return;
   const todo = names.filter((n) => !cache.has(n));
   if (!todo.length) return;
@@ -240,7 +242,7 @@ export function prewarmTables(names, sync) {
     const n = todo.shift();
     if (!n) { prewarming = false; return; }
     if (cache.has(n)) { idle(next); return; }
-    fetchTable(n, verOf(n, sync)).finally(() => idle(next));
+    fetchTable(n, verOf(n)).finally(() => idle(next));
   };
   idle(next);
 }
@@ -286,8 +288,8 @@ export function useTables(names) {
 
   useEffect(() => {
     const list = key.split(',');
-    const stale = list.filter((n) => cache.get(n)?.v !== verOf(n, syncVersion));
-    if (stale.length) Promise.all(stale.map((n) => fetchTable(n, verOf(n, syncVersion))));
+    const stale = list.filter((n) => cache.get(n)?.v !== verOf(n));
+    if (stale.length) Promise.all(stale.map((n) => fetchTable(n, verOf(n))));
   }, [key, v, syncVersion]);
 
   return useMemo(() => {

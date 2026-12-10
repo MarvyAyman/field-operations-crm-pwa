@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { OPEN_SEARCH_EVENT } from './searchIndex.js';
 
 // "Search mode": a search bar of the communion / confession / agenda pages opens the global search in a mode.
-//   { mode: 'communion' | 'confession', intent: 'add' | 'find', purpose: 'sheet' | 'agenda', returnTo, draft }
+//   { mode: 'communion' | 'confession' | 'visit', intent: 'add' | 'find', purpose: 'sheet' | 'agenda', returnTo, draft }
 //   add  = pick a person (a «+» button on each person, also inside a family page) and go back to where it started
 //   find = look inside the list only; each result shows when it was last recorded
 // It lives in sessionStorage so it survives moving to a family page, and expires by itself after 30 minutes.
@@ -35,4 +35,11 @@ export function finishPick(navigate, personId) {
   if (s) navigate(s.returnTo, { state: { picked: { personId, mode: s.mode }, draft: s.draft || null } });
 }
 
-export const MODE_LABEL = { communion: 'المتناولين', confession: 'سجل الاعتراف' };
+// a family was chosen (visit mode)
+export function finishPickFamily(navigate, familyId) {
+  const s = getPick();
+  endPick();
+  if (s) navigate(s.returnTo, { state: { picked: { familyId, mode: s.mode }, draft: s.draft || null } });
+}
+
+export const MODE_LABEL = { communion: 'المتناولين', confession: 'سجل الاعتراف', visit: 'الزيارات' };

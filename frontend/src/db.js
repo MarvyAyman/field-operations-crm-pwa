@@ -95,24 +95,29 @@ export async function applySync({ tables = {}, deleted = {}, full = false, repla
   const tx = db.transaction([...TABLES, 'outbox'], 'readwrite');
   const queued = new Set(await tx.objectStore('outbox').getAllKeys());
 
+  const touched = [];
   for (const table of TABLES) {
     const store = tx.objectStore(table);
+    let wrote = false;
 
     if (full || replace.includes(table)) {
       let cursor = await store.openCursor();
       while (cursor) {
-        if (!cursor.value._pending) await cursor.delete();
+        if (!cursor.value._pending) { await cursor.delete(); wrote = true; }
         cursor = await cursor.continue();
       }
     }
 
     for (const row of tables[table] || []) {
-      if (!queued.has(row.id)) store.put(row);
+      if (!queued.has(row.id)) { store.put(row); wrote = true; }
     }
-    for (const id of deleted[table] || []) store.delete(id);
+    for (const id of deleted[table] || []) { store.delete(id); wrote = true; }
+    if (wrote) touched.push(table);
   }
 
   await tx.done;
+  // only the screens showing a table that really changed re-read it
+  if (touched.length) notifyChange(...touched);
 }
 
 // ---------------------------------------------------------------

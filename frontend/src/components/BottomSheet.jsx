@@ -1,3 +1,4 @@
+import { lockScroll } from '../scrollLock.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -13,18 +14,8 @@ export default function BottomSheet({ title, label, onClose, children }) {
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true));
-    // lock the page behind the sheet (iOS ignores overflow:hidden alone): the body is pinned in place, then restored
-    const { overflow, position, top, width } = document.body.style;
-    const y = window.scrollY;
-    document.body.style.overflow = 'hidden';
-    document.body.style.position = 'fixed';
-    document.body.style.top = `-${y}px`;
-    document.body.style.width = '100%';
-    return () => {
-      cancelAnimationFrame(id);
-      Object.assign(document.body.style, { overflow, position, top, width });
-      window.scrollTo(0, y);
-    };
+    const unlock = lockScroll();   // the page behind the sheet does not move
+    return () => { cancelAnimationFrame(id); unlock(); };
   }, []);
 
   // a touch-move that cannot scroll anything inside the sheet (short or empty content, the dark area) must not move the page

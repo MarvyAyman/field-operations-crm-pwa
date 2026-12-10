@@ -184,7 +184,7 @@ export default function Family() {
 
       {picking && (
         <div className="sticky top-0 z-30 flex items-center gap-3 bg-gold px-4 py-3 text-navy shadow">
-          <p className="flex-1 text-sm font-bold">وضع الإضافة إلى {MODE_LABEL[picking.mode]}: اضغط + بجانب الشخص المطلوب</p>
+          <p className="flex-1 text-sm font-bold">{picking.purpose === 'agenda' ? 'اضغط «اختيار» بجانب الشخص المطلوب للموعد' : `وضع الإضافة إلى ${MODE_LABEL[picking.mode]}: اضغط + بجانب الشخص المطلوب`}</p>
           <button type="button" onClick={endPick} className="shrink-0 rounded-lg bg-white/70 px-3 py-1.5 text-sm font-bold">إلغاء</button>
         </div>
       )}
@@ -302,9 +302,9 @@ export default function Family() {
                     return (
                       <button
                         type="button" disabled={blocked} aria-label={`إضافة ${p.full_name}`} onClick={() => finishPick(navigate, p.id)}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-maroon text-white disabled:bg-gray-200 disabled:text-gray-400"
+                        className={picking.purpose === 'agenda' ? 'shrink-0 rounded-xl bg-maroon px-4 py-2.5 text-sm font-bold text-white' : 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-maroon text-white disabled:bg-gray-200 disabled:text-gray-400'}
                       >
-                        {blocked ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5 text-gold" />}
+                        {picking.purpose === 'agenda' ? 'اختيار' : blocked ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5 text-gold" />}
                       </button>
                     );
                   })()}

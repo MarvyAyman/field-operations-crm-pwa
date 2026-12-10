@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { useTables } from '../data.js';
 import { cachedIndex, INDEX_TABLES, runSearch, highlightParts, OPEN_SEARCH_EVENT } from '../searchIndex.js';
 import PickSearch from './PickSearch.jsx';
+import { lockScroll } from '../scrollLock.js';
 import { usePick } from '../pickSession.js';
 
 function Hl({ text, tokens, max }) {
@@ -51,9 +52,8 @@ function Panel({ onClose }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    const unlock = lockScroll();
+    return () => { window.removeEventListener('keydown', onKey); unlock(); };
   }, [onClose]);
   useEffect(() => { listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }); }, [active]);
 

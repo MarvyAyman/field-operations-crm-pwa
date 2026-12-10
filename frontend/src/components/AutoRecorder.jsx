@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { useTables } from '../data.js';
@@ -9,14 +9,24 @@ export default function AutoRecorder() {
   const { user, runSync } = useAuth();
   const { data } = useTables(['appointments']);   // re-check when the appointments arrive from the sync
   const appointments = data.appointments;
+  const lastRun = useRef(0);
+  const list = useRef(appointments);
   const [msg, setMsg] = useState('');
   const churchId = user?.church_id;
 
   useEffect(() => {
     if (!user) return undefined;
+    list.current = appointments;
     let alive = true;
     const check = async () => {
       if (document.visibilityState === 'hidden') return;
+      // the effect also re-runs whenever the appointments change (every save, every sync): look at the rows already in
+      // memory first, and only touch IndexedDB when something is really due; and at most once every 30 seconds
+      const now = new Date();
+      const due = list.current.some((a) => !a.deleted_at && a.status === 'planned' && a.starts_on && a.kind !== 'visit'
+        && new Date(`${a.starts_on}T${(a.starts_time || '23:59').slice(0, 5)}:00`) <= now);
+      if (!due || Date.now() - lastRun.current < 30000) return;
+      lastRun.current = Date.now();
       try {
         const r = await runAutoRecord(churchId);
         const parts = [];

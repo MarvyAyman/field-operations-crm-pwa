@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Search, X, Plus, Check, Users } from 'lucide-react';
 import { useTables, searchKey } from '../data.js';
 import { useAuth } from '../auth.jsx';
+import { lockScroll } from '../scrollLock.js';
 import { INDEX_TABLES, cachedIndex, runSearch, tokensOf } from '../searchIndex.js';
 import { cachedPersonIndex, findPeople } from '../agenda/appointments.js';
 import { buildCommunion } from '../communion/members.js';
 import { buildConfessors, fmtDate } from '../confession/confessors.js';
-import { endPick, finishPick, MODE_LABEL } from '../pickSession.js';
+import { endPick, finishPick, finishPickFamily, MODE_LABEL } from '../pickSession.js';
 
 const TABLES = [...new Set([...INDEX_TABLES, 'communion_members', 'person_events'])];
 const ADD_FILTERS = [['all', 'الكل'], ['families', 'الأسر'], ['people', 'الأفراد'], ['streets', 'الشوارع'], ['buildings', 'المباني'], ['areas', 'المناطق'], ['notes', 'الملاحظات'], ['phones', 'التليفونات']];
@@ -24,6 +25,8 @@ export default function PickSearch({ pick, onClose }) {
   const deferred = useDeferredValue(query);
   const inputRef = useRef(null);
   const communion = pick.mode === 'communion';
+  const visit = pick.mode === 'visit';              // choosing the family of a visit appointment
+  const choose = pick.purpose === 'agenda';         // from the agenda form: a plain search, the result is chosen (no «+» / add wording)
   const add = pick.intent === 'add';
   const tokens = useMemo(() => tokensOf(deferred), [deferred]);
   const ready = !loading && searchKey(deferred).length >= 2;
@@ -32,9 +35,8 @@ export default function PickSearch({ pick, onClose }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') { endPick(); onClose(); } };
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    const unlock = lockScroll();
+    return () => { window.removeEventListener('keydown', onKey); unlock(); };
   }, [onClose]);
 
   // add: any person, best matches first; their families (to open the family page in the same mode). The chips narrow it
@@ -105,7 +107,7 @@ export default function PickSearch({ pick, onClose }) {
         </div>
         <p className="mx-auto mt-3 flex max-w-2xl items-center gap-2 rounded-xl bg-gold px-3 py-2 text-sm font-bold text-navy">
           <Users className="h-4 w-4 shrink-0" />
-          {add ? `وضع الإضافة إلى ${MODE_LABEL[pick.mode]}: اضغط + بجانب الشخص، أو افتح الأسرة لتختار منها` : `البحث في ${MODE_LABEL[pick.mode]} فقط`}
+          {visit ? 'اختر الأسرة المراد زيارتها: اضغط على الأسرة، أو على أحد أفرادها' : choose ? 'ابحث ثم اضغط على الشخص لاختياره، أو افتح أسرته لتختار منها' : add ? `وضع الإضافة إلى ${MODE_LABEL[pick.mode]}: اضغط + بجانب الشخص، أو افتح الأسرة لتختار منها` : `البحث في ${MODE_LABEL[pick.mode]} فقط`}
         </p>
       </header>
       <div className="flex-1 overflow-y-auto p-4">
@@ -120,24 +122,27 @@ export default function PickSearch({ pick, onClose }) {
               <h2 className="mb-2 text-sm font-bold text-gray-500">الأفراد</h2>
               <ul className="space-y-2">
                 {people.map((r) => {
-                  const blocked = pick.purpose === 'sheet' && listed(r);
+                  const blocked = (pick.purpose === 'sheet' && !visit && listed(r)) || (visit && !r.p.family_id);
+                  const select = () => { onClose(); if (visit) finishPickFamily(navigate, r.p.family_id); else finishPick(navigate, r.p.id); };
                   return (
                     <li key={r.p.id} className="flex items-center gap-2 rounded-xl bg-white p-3 shadow-sm">
                       <span className="min-w-0 flex-1">
                         <span className="block font-bold text-navy">{r.p.full_name}</span>
                         <span className="block text-sm text-gray-500">{r.address || (r.p.family_id ? 'بدون عنوان' : 'بدون أسرة')}</span>
-                        {listed(r) && <span className="text-xs font-bold text-green-700">{communion ? 'في قائمة المتناولين' : 'في سجل الاعتراف'}</span>}
-                        {communion && r.state === 'archived' && <span className="text-xs text-gray-500">مؤرشف</span>}
+                        {!visit && listed(r) && <span className="text-xs font-bold text-green-700">{communion ? 'في قائمة المتناولين' : 'في سجل الاعتراف'}</span>}
+                        {!visit && communion && r.state === 'archived' && <span className="text-xs text-gray-500">مؤرشف</span>}
                       </span>
-                      {r.p.family_id && (
+                      {!visit && !choose && r.p.family_id && (
                         <Link to={`/family/${r.p.family_id}`} onClick={onClose} className="shrink-0 rounded-lg border border-navy/20 px-3 py-2 text-xs font-bold text-navy">الأسرة</Link>
                       )}
                       <button
-                        type="button" disabled={blocked} aria-label={`إضافة ${r.p.full_name}`}
-                        onClick={() => { onClose(); finishPick(navigate, r.p.id); }}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-maroon text-white disabled:bg-gray-200 disabled:text-gray-400"
+                        type="button" disabled={blocked} aria-label={`${choose || visit ? 'اختيار' : 'إضافة'} ${r.p.full_name}`}
+                        onClick={select}
+                        className={choose || visit
+                          ? 'shrink-0 rounded-xl bg-maroon px-4 py-2.5 text-sm font-bold text-white disabled:bg-gray-200 disabled:text-gray-400'
+                          : 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-maroon text-white disabled:bg-gray-200 disabled:text-gray-400'}
                       >
-                        {blocked ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5 text-gold" />}
+                        {choose || visit ? 'اختيار' : blocked ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5 text-gold" />}
                       </button>
                     </li>
                   );
@@ -148,11 +153,15 @@ export default function PickSearch({ pick, onClose }) {
 
           {families.length > 0 && (
             <section>
-              <h2 className="mb-2 text-sm font-bold text-gray-500">الأسر — افتحها لتختار منها</h2>
+              <h2 className="mb-2 text-sm font-bold text-gray-500">{visit ? 'الأسر' : 'الأسر — افتحها لتختار منها'}</h2>
               <ul className="space-y-2">
                 {families.map((f) => (
                   <li key={f.id}>
-                    <Link to={`/family/${f.id}`} onClick={onClose} className="block rounded-xl bg-white p-3 shadow-sm">
+                    <Link
+                      to={`/family/${f.id}`}
+                      onClick={(e) => { onClose(); if (visit) { e.preventDefault(); finishPickFamily(navigate, f.id); } }}
+                      className="block rounded-xl bg-white p-3 shadow-sm"
+                    >
                       <span className="block text-lg font-bold text-navy">{f.name}</span>
                       {f.address && <span className="block text-sm text-gray-500">{f.address}</span>}
                       {f.snippets?.map((sg, k) => <span key={k} className="mt-1 block text-sm text-gray-700">{sg.label && <span className="font-bold text-maroon">{sg.label}: </span>}{sg.text}</span>)}
