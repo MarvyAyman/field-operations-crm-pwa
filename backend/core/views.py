@@ -4,7 +4,7 @@ import requests
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import connection
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import viewsets
@@ -524,35 +524,85 @@ def sync_data(request):
     # taken BEFORE querying so nothing written during the request is missed next time
     server_time = timezone.now()
 
+    # Paging (optional): ?limit=N asks for at most ~N rows per response. When more is left the response carries
+    # "next" = {table, ts, id}; send those back as ?after_table=&after_ts=&after_id= to get the following page.
+    # Without ?limit= everything comes in one response (old devices keep working).
+    limit = None
+    if request.query_params.get('limit'):
+        try:
+            limit = max(100, min(int(request.query_params['limit']), 5000))
+        except ValueError:
+            return Response({'error': 'Invalid "limit" value'}, status=400)
+    after_table = request.query_params.get('after_table') or None
+    after_ts = request.query_params.get('after_ts') or None
+    after_id = request.query_params.get('after_id') or None
+    if after_ts:
+        after_ts = parse_datetime(after_ts.replace(' ', '+'))
+        if after_ts is None:
+            return Response({'error': 'Invalid "after_ts" value'}, status=400)
+    keys = [t[0] for t in SYNC_TABLES]
+    if after_table and after_table not in keys:
+        return Response({'error': 'Invalid "after_table" value'}, status=400)
+    first_page = after_table is None
+
     tables, deleted = {}, {}
+    used = 0
+    next_cursor = None
+    skipping = after_table is not None
     for key, model, serializer_class, soft_delete in SYNC_TABLES:
+        if skipping:
+            if key != after_table:
+                continue          # sent in an earlier page
+            skipping = False
         if member.role == 'caller' and key in NOT_FOR_CALLERS:
             continue
+        resuming = key == after_table and after_ts is not None
+        if limit is not None and used >= limit:
+            next_cursor = {'table': key, 'ts': None, 'id': None}
+            break
+
         qs = model.objects.filter(church_id=member.church_id)
         if key in PERSONAL_TABLES:
             qs = qs.filter(created_by=member.id)
-        if soft_delete:
-            live = qs.filter(deleted_at__isnull=True)
-        else:
-            live = qs
-        if since is not None and key not in REPLACE_TABLES:
+        live = qs.filter(deleted_at__isnull=True) if soft_delete else qs
+        replace_all = key in REPLACE_TABLES
+        if since is not None and not replace_all:
             live = live.filter(updated_at__gte=since)
-        tables[key] = serializer_class(live, many=True).data
 
-        if soft_delete and since is not None:
+        if replace_all or limit is None:
+            tables[key] = serializer_class(live, many=True).data
+            used += len(tables[key])
+        else:
+            if resuming:
+                live = live.filter(Q(updated_at__gt=after_ts) | Q(updated_at=after_ts, id__gt=after_id))
+            room = limit - used
+            rows = list(live.order_by('updated_at', 'id')[:room + 1])
+            more = len(rows) > room
+            rows = rows[:room]
+            tables[key] = serializer_class(rows, many=True).data
+            used += len(rows)
+            if more:
+                last = rows[-1]
+                next_cursor = {'table': key, 'ts': last.updated_at.isoformat(), 'id': str(last.id)}
+
+        # the deleted ids are small: sent once, together with the first piece of the table
+        if soft_delete and since is not None and not resuming:
             deleted[key] = [
                 str(pk) for pk in qs.filter(deleted_at__isnull=False, deleted_at__gte=since)
                 .values_list('id', flat=True)
             ]
         else:
             deleted[key] = []
+        if next_cursor:
+            break
 
     return Response({
         'server_time': server_time.isoformat(),
-        'full': since is None,
-        'replace': REPLACE_TABLES,  # tables the device must replace completely
+        'full': since is None and first_page,   # only the first page may clear the device
+        'replace': REPLACE_TABLES if first_page or limit is None else [],  # lookup lists come whole, in the first pages
         'tables': tables,
         'deleted': deleted,
+        'next': next_cursor,
     })
 
 

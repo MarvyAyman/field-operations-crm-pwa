@@ -18,22 +18,63 @@ export default function BottomSheet({ title, label, onClose, children }) {
     return () => { cancelAnimationFrame(id); unlock(); };
   }, []);
 
-  // a touch-move that cannot scroll anything inside the sheet (short or empty content, the dark area) must not move the page
+  // Touch inside the sheet (like Instagram comments):
+  //  - the list scrolls normally;
+  //  - when it is already at the top and the finger keeps pulling down, the whole sheet follows the finger,
+  //    and letting go far enough closes it (a short pull springs back);
+  //  - a touch that can scroll nothing never moves the page behind.
+  const pull = useRef({ y0: 0, active: false });
+  const closeRef = useRef(null);
   useEffect(() => {
     const el = rootRef.current;
-    const block = (e) => {
+    const onStart = (e) => { pull.current = { y0: e.touches[0].clientY, active: false }; };
+    const onMove = (e) => {
       const b = bodyRef.current;
-      if (b && b.contains(e.target) && b.scrollHeight > b.clientHeight) return;
-      e.preventDefault();
+      const inBody = b && b.contains(e.target);
+      if (!inBody || b.scrollHeight <= b.clientHeight) {
+        // handle/title are driven by the React handlers below; elsewhere nothing may scroll the page
+        if (e.cancelable) e.preventDefault();
+        if (inBody) {                       // short content: pulling it down also pulls the sheet
+          const dy = e.touches[0].clientY - pull.current.y0;
+          if (dy > 0 || pull.current.active) { pull.current.active = true; dragRef.current = Math.max(0, dy); setDrag(dragRef.current); }
+        }
+        return;
+      }
+      const y = e.touches[0].clientY;
+      if (b.scrollTop > 0 && !pull.current.active) { pull.current.y0 = y; return; }   // still scrolling the list
+      const dy = y - pull.current.y0;
+      if (dy > 0 || pull.current.active) {
+        if (e.cancelable) e.preventDefault();
+        pull.current.active = true;
+        dragRef.current = Math.max(0, dy);
+        setDrag(dragRef.current);
+      }
     };
-    el?.addEventListener('touchmove', block, { passive: false });
-    return () => el?.removeEventListener('touchmove', block);
+    const onEnd = () => {
+      if (!pull.current.active) return;
+      pull.current.active = false;
+      const far = dragRef.current > 90;
+      dragRef.current = 0;
+      if (far) closeRef.current?.();
+      setDrag(0);
+    };
+    el?.addEventListener('touchstart', onStart, { passive: true });
+    el?.addEventListener('touchmove', onMove, { passive: false });
+    el?.addEventListener('touchend', onEnd);
+    el?.addEventListener('touchcancel', onEnd);
+    return () => {
+      el?.removeEventListener('touchstart', onStart);
+      el?.removeEventListener('touchmove', onMove);
+      el?.removeEventListener('touchend', onEnd);
+      el?.removeEventListener('touchcancel', onEnd);
+    };
   }, []);
 
   const close = useCallback(() => {
     setShown(false);
     setTimeout(onClose, 220);
   }, [onClose]);
+  useEffect(() => { closeRef.current = close; }, [close]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') close(); };

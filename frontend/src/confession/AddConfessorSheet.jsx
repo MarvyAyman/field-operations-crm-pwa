@@ -54,7 +54,7 @@ export default function AddConfessorSheet({ data, priests, initialPersonId, onCl
         <div className="space-y-4 pb-2">
           <div className="flex gap-2">
             <button type="button" onClick={() => { setMode('existing'); setError(''); }} className={`${TAB} ${mode === 'existing' ? 'bg-navy text-white border-navy' : 'bg-white text-navy'}`}>من الأسر</button>
-            <button type="button" onClick={() => { setMode('new'); setError(''); }} className={`${TAB} ${mode === 'new' ? 'bg-navy text-white border-navy' : 'bg-white text-navy'}`}>فرد جديد</button>
+            <button type="button" onClick={() => { setMode('new'); setError(''); }} className={`${TAB} ${mode === 'new' ? 'bg-navy text-white border-navy' : 'bg-white text-navy'}`}>إضافة معترف من خارج الكنيسة</button>
           </div>
 
           {mode === 'existing' ? (

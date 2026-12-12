@@ -87,7 +87,7 @@ export default function CommunionCard({ row, me, onRecord, onHistory, onArchive,
               {row.phone && (
                 <a href={`tel:${row.phone}`} aria-label="اتصال" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold bg-cream text-maroon"><Phone className="w-5 h-5" /></a>
               )}
-              <button type="button" onClick={() => onRecord(row)} className="flex-1 flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-maroon px-2 text-sm font-bold text-white">
+              <button type="button" onClick={() => onRecord(row)} className="flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-maroon px-4 text-sm font-bold text-white">
                 <CheckCircle2 className="w-4 h-4 text-gold" /> تسجيل مناولة
               </button>
             </div>

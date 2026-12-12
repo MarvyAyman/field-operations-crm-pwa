@@ -19,11 +19,6 @@ function ConfessorCard({ row, range, onRecord, onHistory }) {
           <p className="text-sm text-gray-500">{row.priestName}</p>
           <p className="text-sm text-gray-600 mt-1 break-words">{where || 'بدون عنوان'}</p>
           {a.buildingNotes && <p className="text-xs text-gray-500 mt-0.5 break-words">عن العمارة: {a.buildingNotes}</p>}
-          {row.phone && (
-            <a href={`tel:${row.phone}`} onClick={(e) => e.stopPropagation()} className="mt-1 inline-flex items-center gap-1.5 text-maroon text-sm font-bold" dir="ltr">
-              <Phone className="w-4 h-4" /> {row.phone}
-            </a>
-          )}
         </div>
         <div className="shrink-0 border-r pr-3 mr-1 text-center min-w-[6.5rem]">
           <p className="text-xs text-gray-500">آخر اعتراف</p>
@@ -33,9 +28,16 @@ function ConfessorCard({ row, range, onRecord, onHistory }) {
           </span>
         </div>
       </div>
-      <button type="button" onClick={(e) => { e.stopPropagation(); onRecord(row); }} className="w-full bg-maroon text-white font-bold p-3 rounded-xl flex items-center justify-center gap-2">
-        <Plus className="w-5 h-5 text-gold" /> تسجيل اعتراف
-      </button>
+      <div className="flex items-center justify-start gap-3">
+        {row.phone ? (
+          <a href={`tel:${row.phone}`} onClick={(e) => e.stopPropagation()} className="flex min-w-0 items-center gap-1.5 text-maroon text-sm font-bold" dir="ltr">
+            <Phone className="w-4 h-4 shrink-0" /> <span className="truncate">{row.phone}</span>
+          </a>
+        ) : <span className="text-sm text-gray-400">لا يوجد رقم</span>}
+        <button type="button" onClick={(e) => { e.stopPropagation(); onRecord(row); }} className="flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-maroon px-4 text-sm font-bold text-white">
+          <Plus className="w-4 h-4 text-gold" /> تسجيل اعتراف
+        </button>
+      </div>
     </li>
   );
 }

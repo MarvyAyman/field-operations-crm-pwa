@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Archive, CalendarDays, Plus, Search } from 'lucide-react';
+import { Archive, Plus } from 'lucide-react';
 import { ListSkeleton } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
-import { useTables, inputClass } from '../data.js';
+import { useTables } from '../data.js';
 import { KIND } from '../confession/confessors.js';
-import { PAGE_SIZE, PERIODS, buildCommunion, filterRows, statsOf, personsLabel, num } from '../communion/members.js';
+import { PAGE_SIZE, PERIODS, buildCommunion, filterRows, num } from '../communion/members.js';
 import Pagination from '../components/Pagination.jsx';
 import { usePage } from '../usePage.js';
 import CommunionCard from '../communion/CommunionCard.jsx';
@@ -14,7 +14,8 @@ import HistorySheet from '../communion/HistorySheet.jsx';
 import AddCommunionSheet from '../communion/AddCommunionSheet.jsx';
 import RecordSheet from '../confession/RecordSheet.jsx';
 import { updateRow } from '../db';
-import { openPickSearch } from '../pickSession.js';
+import FilterBar from '../components/FilterBar.jsx';
+import { rowMatches, SCOPES } from '../rowSearch.js';
 
 const TABLES = ['lookup_values', 'areas', 'streets', 'buildings', 'families', 'people', 'person_events', 'communion_members'];
 const CHIP = 'flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-bold whitespace-nowrap border';
@@ -30,15 +31,16 @@ export default function Communion() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [showArchived, setShowArchived] = useState(false);
+  const [q, setQ] = useState('');
+  const [scope, setScope] = useState('all');
   const [sheet, setSheet] = useState(() => (back?.mode === 'communion' ? { type: 'add', personId: back.personId } : null));   // { type: 'add' | 'record' | 'history' | 'archive', row? }
   useEffect(() => { if (back) navigate('.', { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => buildCommunion(data), [data]);
   const active = useMemo(() => all.filter((r) => !r.archived), [all]);
   const archived = useMemo(() => all.filter((r) => r.archived), [all]);
-  const stats = useMemo(() => statsOf(active), [active]);
-  const list = useMemo(() => filterRows(showArchived ? archived : active, { q: '', period: showArchived ? 'all' : period, from, to }), [showArchived, archived, active, period, from, to]);
+  const list = useMemo(() => filterRows(showArchived ? archived : active, { q: '', period: showArchived ? 'all' : period, from, to }).filter((r) => rowMatches(r, q, scope)), [showArchived, archived, active, period, from, to, q, scope]);
 
-  const sig = [showArchived, period, from, to].join('|');
+  const sig = [showArchived, period, from, to, q, scope].join('|');
   const paging = usePage(sig, PAGE_SIZE);
   const me = { id: user?.id, name: user?.name };
   const restore = async (row) => {
@@ -74,38 +76,18 @@ export default function Communion() {
       </header>
 
       <div className="p-4 space-y-4">
-        <h2 className="text-lg font-extrabold text-navy flex items-baseline justify-between">ملخص التناول <span className="text-xs font-normal text-gray-500">عدد الأشخاص</span></h2>
-        <div className="grid grid-cols-3 gap-2">
-          {[['تناولوا هذا الشهر', stats.thisMonth], ['آخر شهرين', stats.lastTwoMonths], ['الإجمالي', stats.total]].map(([label, value]) => (
-            <div key={label} className="rounded-2xl bg-white border border-gold/30 p-3">
-              <p className="text-xs text-gray-500 min-h-[1.25rem]">{label}</p>
-              <p className="mt-1 flex items-baseline gap-1.5"><span className="text-3xl font-extrabold text-maroon">{num(value)}</span><span className="text-xs text-gray-600">{personsLabel(value)}</span></p>
-            </div>
-          ))}
+        <FilterBar
+          q={q} onQ={setQ} placeholder="ابحث في المتناولين بالاسم أو الأسرة أو المنطقة"
+          groups={[
+            { key: 'scope', title: 'البحث في', options: SCOPES, value: scope, onChange: setScope, initial: 'all' },
+            ...(showArchived ? [] : [{ key: 'period', title: 'الفترة', options: PERIODS, value: period, onChange: setPeriod, initial: 'all' }]),
+          ]}
+          range={{ show: !showArchived && period === 'range', from, to, setFrom, setTo }}
+        />
+
+        <div className="flex items-center justify-between text-sm text-gray-500">
+          <span>{list.length} {showArchived ? 'مؤرشف' : 'متناول'}</span>
         </div>
-
-        <label className="flex items-center gap-2 bg-white border rounded-2xl px-4">
-          <Search className="w-5 h-5 text-gray-400" />
-          <input readOnly onClick={() => openPickSearch({ mode: 'communion', intent: 'find', returnTo: '/communion' })} placeholder="ابحث في المتناولين بالاسم أو الأسرة أو المنطقة" className="flex-1 p-3.5 outline-none bg-transparent text-sm cursor-pointer" />
-        </label>
-
-        {!showArchived && (
-          <>
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {PERIODS.map((p) => (
-                <button key={p.key} type="button" onClick={() => setPeriod(p.key)} className={`${CHIP} ${period === p.key ? 'bg-navy text-white border-navy' : 'bg-white text-navy border-gray-300'}`}>
-                  {p.key === 'range' && <CalendarDays className="w-4 h-4" />}{p.label}
-                </button>
-              ))}
-            </div>
-            {period === 'range' && (
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block"><span className="block text-sm font-bold text-navy mb-1">من</span><input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={inputClass} /></label>
-                <label className="block"><span className="block text-sm font-bold text-navy mb-1">إلى</span><input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={inputClass} /></label>
-              </div>
-            )}
-          </>
-        )}
 
         <div className="flex items-center justify-between pt-1">
           <h2 className="text-xl font-extrabold text-navy">{showArchived ? 'المؤرشفون' : 'قائمة المتناولين'}</h2>
