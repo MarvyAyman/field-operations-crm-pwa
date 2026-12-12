@@ -11,19 +11,40 @@ let pushing = null;
 // PULL: download what changed on the server into IndexedDB
 // First run (no last_sync) downloads everything. Safe to call many times at once.
 // ---------------------------------------------------------------
+const PAGE_ROWS = 1500; // rows per response: small enough for a weak connection, big enough to need few requests
+
 export function syncNow() {
   if (pulling) return pulling;
 
   pulling = (async () => {
-    const since = await getMeta('last_sync');
-    const res = await API.get('/sync/', { params: since ? { since } : {}, timeout: since ? 30000 : 120000 }); // the first download is big
+    // an interrupted download (first login on a weak connection) continues where it stopped
+    const resume = await getMeta('sync_resume');
+    let since = resume ? resume.since : await getMeta('last_sync');
+    let serverTime = resume ? resume.server_time : null;
+    let cursor = resume ? resume.next : null;
 
-    // the user may have logged out while the request was in flight
-    if (!getToken()) return null;
+    for (;;) {
+      const params = { limit: PAGE_ROWS };
+      if (since) params.since = since;
+      if (cursor) {
+        params.after_table = cursor.table;
+        if (cursor.ts) { params.after_ts = cursor.ts; params.after_id = cursor.id; }
+      }
+      const res = await API.get('/sync/', { params, timeout: since ? 30000 : 60000 });
 
-    await applySync(res.data);
-    await setMeta('last_sync', res.data.server_time);
-    return res.data;
+      // the user may have logged out while the request was in flight
+      if (!getToken()) return null;
+
+      await applySync(res.data);
+      serverTime = serverTime || res.data.server_time;  // the FIRST page's time: later pages may hold newer rows, never older
+      cursor = res.data.next || null;
+      if (!cursor) break;
+      await setMeta('sync_resume', { since: since || null, server_time: serverTime, next: cursor });
+    }
+
+    await setMeta('last_sync', serverTime);
+    await setMeta('sync_resume', null);
+    return true;
   })().finally(() => {
     pulling = null;
   });

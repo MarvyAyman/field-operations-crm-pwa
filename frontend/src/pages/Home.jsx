@@ -53,7 +53,7 @@ export default function Home() {
   const handleDiscard = async () => {
     if (!window.confirm('سيتم تجاهل التعديلات المرفوضة وإعادة تحميل البيانات من الخادم. متابعة؟')) return;
     await discardFailed();
-    runSync();
+    runSync({ pull: true });
   };
 
   return (

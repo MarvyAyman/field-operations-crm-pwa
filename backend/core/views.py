@@ -168,13 +168,26 @@ def set_delete_mode(request):
     return Response(_user_payload(request.user, member))
 
 
+# @api_view(['POST'])
+# @permission_classes([IsAuthenticated])
+# def logout_view(request):
+#     """Delete the auth token."""
+#     Token.objects.filter(user=request.user).delete()
+#     return Response({'message': 'تم تسجيل الخروج'})
+
+# backend/core/views.py — replace the whole logout_view function with this one
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def logout_view(request):
-    """Delete the auth token."""
-    Token.objects.filter(user=request.user).delete()
-    return Response({'message': 'تم تسجيل الخروج'})
+    """
+    The device forgets its session (the app does that itself).
 
+    The token is NOT deleted: a person has ONE token shared by all of his devices (phone, computer...), so deleting it
+    here signed him out of every other device too ("random sign-out"). A removed / disabled member is still blocked
+    at once: get_active_member() answers 403 for him, and a token that is not used expires by itself.
+    """
+    return Response({'message': 'تم تسجيل الخروج'})
 
 # ==========================================================
 # API VIEWSETS

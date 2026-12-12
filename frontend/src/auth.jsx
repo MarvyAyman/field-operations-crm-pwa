@@ -15,6 +15,10 @@ import { syncNow, pushOutbox } from './sync';
 import { supabase } from './supabase';
 
 const AuthContext = createContext(null);
+const PULL_EVERY_MS = 5 * 60 * 1000;
+const SAVE_DEBOUNCE_MS = 1500;
+const VISIBLE_AFTER_MS = 2 * 60 * 1000;
+const KEEP_ALIVE_MS = 30 * 60 * 1000;
 
 export function AuthProvider({ children }) {
   // Start from the profile saved on the device: the app opens instantly and
@@ -47,25 +51,56 @@ export function AuthProvider({ children }) {
     await logoutLocal({ keepData: unsent > 0 });
   }, [logoutLocal]);
 
-  // 1) send what was saved offline, 2) download what changed on the server
-  const runSync = useCallback(async () => {
+  // Sync, the economical way:
+  //  - saves call runSync() many times in a row: they are merged into ONE push, 1.5 s after the last save
+  //  - a save only pushes; the pull (download of what others changed) happens when it is "due":
+  //    app start, the connection coming back, returning to the app, login, or at most every 5 minutes
+  //  - runSync({ pull: true }) forces the pull (start, login, manual)
+  const syncRun = useRef({ timer: null, running: null, again: null, lastPull: 0 });
+  const doSync = useCallback(async (wantPull) => {
+    const st = syncRun.current;
     if (!getToken()) return;
+    if (st.running) { st.again = { pull: Boolean(st.again?.pull || wantPull) }; return st.running; }
     setSyncing(true);
-    try {
-      await pushOutbox();               // never throws on network problems
-      setSyncVersion((v) => v + 1);     // pending badge / lists refresh
-      const result = await syncNow();
-      if (result) {
-        setSyncError(false);
-        setSyncVersion((v) => v + 1);
+    st.running = (async () => {
+      let pull = wantPull;
+      // calls that arrived while syncing are served by another round (still one at a time)
+      for (;;) {
+        try {
+          await pushOutbox();               // never throws on network problems
+          setSyncVersion((v) => v + 1);     // pending badge / lists refresh
+          if (pull || Date.now() - st.lastPull > PULL_EVERY_MS) {
+            const result = await syncNow();
+            if (result) {
+              st.lastPull = Date.now();
+              setSyncError(false);
+              setSyncVersion((v) => v + 1);
+            }
+          }
+        } catch (err) {
+          if (err.response?.status !== 401) setSyncError(true); // 401 is handled by logoutLocal
+          console.error('sync failed', err);
+        }
+        if (!st.again) break;
+        pull = st.again.pull;
+        st.again = null;
       }
-    } catch (err) {
-      if (err.response?.status !== 401) setSyncError(true); // 401 is handled by logoutLocal
-      console.error('sync failed', err);
-    } finally {
+      st.running = null;
       setSyncing(false);
-    }
+    })();
+    return st.running;
   }, []);
+
+  const runSync = useCallback((opts) => {
+    const st = syncRun.current;
+    if (opts?.pull) {                       // asked for explicitly: now
+      clearTimeout(st.timer); st.timer = null;
+      return doSync(true);
+    }
+    clearTimeout(st.timer);
+    st.timer = setTimeout(() => { st.timer = null; doSync(false); }, SAVE_DEBOUNCE_MS);
+    return undefined;
+  }, [doSync]);
 
   // Ask the server if the saved session is still good, then sync.
   // Offline / server down -> do nothing: the user stays signed in.
@@ -86,7 +121,7 @@ export function AuthProvider({ children }) {
       if (err.response.status === 403) await logoutLocal(); // removed from the service: wipe
       return;
     }
-    runSync();
+    runSync({ pull: true });
   }, [logoutLocal, runSync]);
 
   // 401 from any request -> token is dead -> sign out
@@ -100,7 +135,17 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     verifySession();
     window.addEventListener('online', verifySession);
-    return () => window.removeEventListener('online', verifySession);
+    // back to the app after a while (switching apps on the phone): check for what others changed
+    let hiddenAt = 0;
+    const onVisible = () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > VISIBLE_AFTER_MS) verifySession();
+      hiddenAt = 0;
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    // an app left open for hours keeps its server session alive too (every check renews it)
+    const keepAlive = setInterval(() => { if (document.visibilityState === 'visible') verifySession(); }, KEEP_ALIVE_MS);
+    return () => { window.removeEventListener('online', verifySession); document.removeEventListener('visibilitychange', onVisible); clearInterval(keepAlive); };
   }, [verifySession]);
 
   // Swap the Supabase access token for our own app session.
@@ -118,7 +163,7 @@ export function AuthProvider({ children }) {
 
     saveSession(res.data.token, res.data.user);
     setUser(res.data.user);
-    runSync(); // first login downloads all the data in the background
+    runSync({ pull: true }); // first login downloads all the data in the background
     return res.data.user;
   }, [runSync]);
 

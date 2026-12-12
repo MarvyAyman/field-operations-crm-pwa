@@ -163,17 +163,20 @@ function Panel({ onClose }) {
   );
 }
 
-// the full-screen search; opened from the bottom bar's search tab (or the home page's search box)
-// Keeps the in-memory tables and the search index warm while the user is signed in (idle time only), so the search
-// panel and every page open instantly instead of reading the whole local database on demand.
+// Keeps the search index ready WITHOUT slowing saves down: it is not rebuilt after every change (that cost ~1 s on a
+// phone, right when the person was saving the next thing). It waits until the app has been quiet for 8 seconds
+// (no more changes), then builds once in idle time. If the search is opened earlier, it just builds then.
 function Warmer() {
   const { data, loading } = useTables(INDEX_TABLES);
   useEffect(() => {
     if (loading) return undefined;
+    let idleId = null;
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
     const cancel = window.cancelIdleCallback || clearTimeout;
-    const id = idle(() => cachedIndex(data));
-    return () => cancel(id);
+    const timer = setTimeout(() => {
+      if (document.visibilityState === 'visible') idleId = idle(() => cachedIndex(data));
+    }, 8000);
+    return () => { clearTimeout(timer); if (idleId != null) cancel(idleId); };
   }, [data, loading]);
   return null;
 }

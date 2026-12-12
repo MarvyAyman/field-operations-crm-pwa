@@ -330,6 +330,7 @@ export async function discardFailed() {
     outbox.delete(item.id);
   }
   tx.objectStore('meta').delete('last_sync'); // next sync is a full download
+  tx.objectStore('meta').delete('sync_resume');
 
   await tx.done;
   notifyChange();
