@@ -1,16 +1,23 @@
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Church, Home, Users, ClipboardList, LogOut, Monitor } from 'lucide-react';
+import { Church, Home, Users, ClipboardList, LogOut, Monitor, PanelRightClose, PanelRightOpen, PhoneCall } from 'lucide-react';
 import { useAuth } from '../../auth.jsx';
 
 const LINKS = [
   { to: '/desk', label: 'ملخص اليوم', icon: Home, end: true },
-  { to: '/desk/families', label: 'الأسر', icon: Users },
+  { to: '/desk/families', label: 'تحديث الأسر', icon: Users },
+  { to: '/desk/visits', label: 'افتقاد الأسر', icon: PhoneCall },
   { to: '/desk/log', label: 'سجل التحديثات', icon: ClipboardList },
 ];
 
 // Desktop shell: navy sidebar on the right (the page is RTL), the page on the left.
+const COLLAPSE_KEY = 'desk_sidebar_collapsed';
+const readCollapsed = () => { try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; } };
+
 export default function DeskLayout() {
   const { user, logout } = useAuth();
+  const [collapsed, setCollapsed] = useState(readCollapsed);   // the side bar can fold into a thin icon strip
+  const toggle = () => setCollapsed((c) => { try { localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1'); } catch { /* ignore */ } return !c; });
   return (
     <>
       {/* the call-center pages are made for a computer screen */}
@@ -22,11 +29,13 @@ export default function DeskLayout() {
       </div>
 
       <div className="hidden lg:flex min-h-screen">
-        <aside className="w-64 shrink-0 bg-navy text-white flex flex-col sticky top-0 h-screen">
-          <div className="p-6 text-center border-b border-white/10">
-            <Church className="w-12 h-12 mx-auto text-gold" />
-            <p className="mt-2 font-bold text-lg">فريق الزيارات الأسرية</p>
-            <p className="text-sm text-white/60">كنيستنا .. أسرة واحدة</p>
+        <aside className={`${collapsed ? 'w-[72px]' : 'w-64'} shrink-0 bg-navy text-white flex flex-col sticky top-0 h-screen transition-[width] duration-200`}>
+          <button type="button" onClick={toggle} aria-label={collapsed ? 'إظهار القائمة الجانبية' : 'إخفاء القائمة الجانبية'} aria-expanded={!collapsed} className="m-3 flex h-10 items-center justify-center gap-2 rounded-xl text-white/80 hover:bg-white/10">
+            {collapsed ? <PanelRightOpen className="w-6 h-6" /> : <><PanelRightClose className="w-6 h-6" /><span className="text-sm font-bold">إخفاء القائمة</span></>}
+          </button>
+          <div className={`text-center border-b border-white/10 ${collapsed ? 'pb-3' : 'px-6 pb-6'}`}>
+            <Church className={`mx-auto text-gold ${collapsed ? 'w-8 h-8' : 'w-12 h-12'}`} />
+            {!collapsed && <><p className="mt-2 font-bold text-lg">فريق الزيارات الأسرية</p><p className="text-sm text-white/60">كنيستنا .. أسرة واحدة</p></>}
           </div>
           <nav className="flex-1 py-4">
             {LINKS.map(({ to, label, icon: Icon, end }) => (
@@ -34,21 +43,22 @@ export default function DeskLayout() {
                 key={to}
                 to={to}
                 end={end}
-                className={({ isActive }) => `flex items-center gap-3 px-6 py-3.5 font-bold border-r-4 ${isActive ? 'bg-white/10 border-gold' : 'border-transparent text-white/80 hover:bg-white/5'}`}
+                title={label}
+                aria-label={label}
+                className={({ isActive }) => `flex items-center gap-3 py-3.5 font-bold border-r-4 ${collapsed ? 'justify-center px-0' : 'px-6'} ${isActive ? 'bg-white/10 border-gold' : 'border-transparent text-white/80 hover:bg-white/5'}`}
               >
-                <Icon className="w-5 h-5" /> {label}
+                <Icon className="w-5 h-5 shrink-0" /> {!collapsed && label}
               </NavLink>
             ))}
           </nav>
-          <div className="p-4 border-t border-white/10 text-sm">
-            <p className="font-bold truncate">{user?.name}</p>
-            <p className="text-white/60 mb-3">موظف الاتصال</p>
-            <button type="button" onClick={logout} className="flex items-center gap-2 text-white/80 hover:text-white">
-              <LogOut className="w-4 h-4" /> تسجيل الخروج
+          <div className={`border-t border-white/10 text-sm ${collapsed ? 'p-3 flex justify-center' : 'p-4'}`}>
+            {!collapsed && <><p className="font-bold truncate">{user?.name}</p><p className="text-white/60 mb-3">موظف الاتصال</p></>}
+            <button type="button" onClick={logout} title="تسجيل الخروج" aria-label="تسجيل الخروج" className="flex items-center gap-2 text-white/80 hover:text-white">
+              <LogOut className="w-5 h-5" /> {!collapsed && 'تسجيل الخروج'}
             </button>
           </div>
         </aside>
-        <main className="flex-1 min-w-0 p-8 max-w-6xl">
+        <main className="flex-1 min-w-0 p-8 max-w-6xl mx-auto w-full">
           <Outlet />
         </main>
       </div>

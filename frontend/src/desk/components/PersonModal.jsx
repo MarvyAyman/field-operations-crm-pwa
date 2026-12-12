@@ -8,7 +8,7 @@ import PersonFields from '../../components/PersonFields.jsx';
 import { activeMemberOf, applyCommunionTick } from '../../communion/membership.js';
 
 // Edit one family member in a dialog (same fields and saving rules as the mobile person form)
-export default function PersonModal({ person, family, lookups, onClose }) {
+export default function PersonModal({ person, family, lookups, onClose, next, onNext }) {
   const { user, runSync } = useAuth();
   const { data } = useTables(['communion_members', 'person_events']);
   const canCommunion = user?.role !== 'caller';
@@ -24,8 +24,8 @@ export default function PersonModal({ person, family, lookups, onClose }) {
   };
   const set = (key) => (e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }));
 
-  const save = async (e) => {
-    e.preventDefault();
+  // goNext = true: after saving open the next family member instead of closing
+  const save = async (goNext) => {
     const fields = { full_name: get('full_name').trim(), ...personFieldsFromForm(get, person.extra) };
     if (!fields.full_name) return setError('اكتب اسم الفرد');
     setSaving(true);
@@ -39,7 +39,7 @@ export default function PersonModal({ person, family, lookups, onClose }) {
         await applyCommunionTick({ personId: person.id, wanted: Boolean(get('needs_communion')), members: data.communion_members, churchId: user?.church_id, events: data.person_events, recordOn: edits.communion_today ? (edits.communion_on || today()) : null });
       }
       runSync();
-      onClose();
+      if (goNext && next) onNext(next); else onClose();
     } catch (err) {
       console.error(err);
       setError('تعذّر الحفظ. حاول مرة أخرى.');
@@ -49,7 +49,7 @@ export default function PersonModal({ person, family, lookups, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6" role="dialog" aria-modal="true">
-      <form onSubmit={save} noValidate className="bg-cream rounded-2xl shadow-xl w-full max-w-xl max-h-full flex flex-col">
+      <form onSubmit={(e) => { e.preventDefault(); save(false); }} noValidate className="bg-cream rounded-2xl shadow-xl w-full max-w-xl max-h-full flex flex-col">
         <header className="flex items-center justify-between p-4 border-b bg-white rounded-t-2xl">
           <h2 className="text-xl font-extrabold text-navy">تعديل بيانات {person.full_name}</h2>
           <button type="button" onClick={onClose} aria-label="إغلاق" className="p-2"><X className="w-5 h-5" /></button>
@@ -58,9 +58,14 @@ export default function PersonModal({ person, family, lookups, onClose }) {
           <PersonFields get={get} set={set} lookups={lookups} showRelation showContact showCommunion={canCommunion} />
           <ErrorText>{error}</ErrorText>
         </div>
-        <footer className="p-4 border-t bg-white rounded-b-2xl">
-          <button type="submit" disabled={saving} className="w-full bg-maroon text-white text-lg font-bold p-3 rounded-xl flex items-center justify-center gap-2 disabled:opacity-60">
-            <Save className="w-5 h-5" /> حفظ
+        <footer className="p-4 border-t bg-white rounded-b-2xl flex gap-3">
+          {next && (
+            <button type="button" disabled={saving} onClick={() => save(true)} className="flex-1 bg-navy text-white text-lg font-bold p-3 rounded-xl flex items-center justify-center gap-2 disabled:opacity-60">
+              <Save className="w-5 h-5" /> حفظ وجلب {next.full_name?.split(' ')[0] || 'التالي'}
+            </button>
+          )}
+          <button type="submit" disabled={saving} className="flex-1 bg-maroon text-white text-lg font-bold p-3 rounded-xl flex items-center justify-center gap-2 disabled:opacity-60">
+            <Save className="w-5 h-5" /> حفظ وإغلاق
           </button>
         </footer>
       </form>

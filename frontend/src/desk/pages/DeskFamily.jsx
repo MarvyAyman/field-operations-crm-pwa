@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ChevronRight, MapPin, Pencil, Phone, Save } from 'lucide-react';
 import { useAuth } from '../../auth.jsx';
 import { createRow, updateRow } from '../../db';
@@ -15,6 +15,8 @@ const NAMES = ['areas', 'streets', 'buildings', 'families', 'people', 'family_in
 // One family: where it lives, its members (editable), the internal note, and how the call ended
 export default function DeskFamily() {
   const { familyId } = useParams();
+  const { state: nav } = useLocation();
+  const backTo = nav?.back || '/desk/families';        // back to the area the family was opened from
   const { user, runSync } = useAuth();
   const { data, loading } = useTables(NAMES);
   const calls = useServerList(`/call-logs/?family=${familyId}`);
@@ -32,7 +34,7 @@ export default function DeskFamily() {
   const labelOf = (id, gender) => { const l = data.lookup_values.find((x) => x.id === id); return l ? lookupLabel(l, gender) : ''; };
 
   if (loading) return <Loading />;
-  if (!family) return <NotFound back="/desk/families" />;
+  if (!family) return <NotFound back={backTo} />;
 
   const note = noteText ?? noteRow?.note ?? '';
   const saveNote = async () => {
@@ -51,7 +53,7 @@ export default function DeskFamily() {
 
   return (
     <div className="space-y-6">
-      <Link to="/desk/families" className="inline-flex items-center gap-1 text-maroon font-bold"><ChevronRight className="w-5 h-5" /> رجوع للبحث</Link>
+      <Link to={backTo} className="inline-flex items-center gap-1 text-maroon font-bold"><ChevronRight className="w-5 h-5" /> {nav?.backLabel || 'رجوع للبحث'}</Link>
 
       <header className="bg-white rounded-2xl shadow-sm p-5 flex items-center justify-between">
         <div>
@@ -115,7 +117,17 @@ export default function DeskFamily() {
         <CallTable rows={calls.rows} familyName={() => family.family_name} showCaller showDay />
       </section>
 
-      {editing && <PersonModal person={editing} family={family} lookups={data.lookup_values} onClose={() => setEditing(null)} />}
+      {editing && (
+        <PersonModal
+          key={editing.id}
+          person={editing}
+          family={family}
+          lookups={data.lookup_values}
+          onClose={() => setEditing(null)}
+          next={people[people.findIndex((p) => p.id === editing.id) + 1] || null}
+          onNext={setEditing}
+        />
+      )}
     </div>
   );
 }

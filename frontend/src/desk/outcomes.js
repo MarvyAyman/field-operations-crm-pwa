@@ -6,7 +6,10 @@ export const OUTCOMES = [
   { key: 'no_answer', label: 'لا يوجد رد', short: 'محاولات بلا رد', tone: 'slate' },
 ];
 
-export const outcomeOf = (key) => OUTCOMES.find((o) => o.key === key);
+// «افتقاد الأسر»: telling a family the priest is coming today (kept out of OUTCOMES: it is not a "update" call)
+export const INFORMED = { key: 'informed', label: 'تم إبلاغ الأسرة', short: 'أسر تم إبلاغها', tone: 'green' };
+
+export const outcomeOf = (key) => (key === INFORMED.key ? INFORMED : OUTCOMES.find((o) => o.key === key));
 
 // tailwind classes per tone (full class names, so Tailwind can see them)
 export const TONE = {

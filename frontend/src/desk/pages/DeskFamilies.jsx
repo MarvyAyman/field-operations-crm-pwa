@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ChevronLeft } from 'lucide-react';
+import { Search, ChevronLeft, MapPin } from 'lucide-react';
 import { useTables, searchKey, areaLabel, buildingLabel } from '../../data.js';
+import { useServerList } from '../callApi.js';
+import { Loading } from '../../components/ui.jsx';
 
 const SHOWN = 40;
 
-// Find the family to call: by name, phone or member name
+// «تحديث الأسر»: pick an area (cards) to see its families, or search straight for a family
 export default function DeskFamilies() {
   const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families', 'people']);
+  const updates = useServerList('/desk/last-updates/');
   const [q, setQ] = useState('');
 
   const place = useMemo(() => {
@@ -22,6 +25,26 @@ export default function DeskFamilies() {
     };
   }, [data]);
 
+  // per area: how many families, and how many were never updated by the call center
+  const areaCards = useMemo(() => {
+    const updated = new Set(updates.rows.map((r) => r.family_id));
+    const streetArea = new Map(data.streets.map((s) => [s.id, s.area_id]));
+    const buildingArea = new Map(data.buildings.map((b) => [b.id, streetArea.get(b.street_id)]));
+    const stats = new Map();
+    for (const f of data.families) {
+      if (f.moved) continue;
+      const id = buildingArea.get(f.building_id);
+      if (!id) continue;
+      const s = stats.get(id) || { total: 0, never: 0 };
+      s.total += 1;
+      if (!updated.has(f.id)) s.never += 1;
+      stats.set(id, s);
+    }
+    return data.areas
+      .map((a) => ({ a, ...(stats.get(a.id) || { total: 0, never: 0 }) }))
+      .sort((x, y) => areaLabel(x.a).localeCompare(areaLabel(y.a), 'ar', { numeric: true }));
+  }, [data, updates.rows]);
+
   const index = useMemo(() => {
     const members = new Map();
     for (const p of data.people) members.set(p.family_id, `${members.get(p.family_id) ?? ''} ${p.full_name ?? ''} ${p.extra?.phone ?? ''} ${p.extra?.phone2 ?? ''}`);
@@ -33,13 +56,29 @@ export default function DeskFamilies() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-extrabold text-navy">الأسر</h1>
+      <h1 className="text-3xl font-extrabold text-navy">تحديث الأسر</h1>
       <label className="flex items-center gap-3 bg-white rounded-2xl shadow-sm p-4">
         <Search className="w-6 h-6 text-gray-400" />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحثي باسم الأسرة أو أحد أفرادها أو رقم الهاتف" className="flex-1 text-lg outline-none bg-transparent" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="أو ابحثي مباشرة باسم الأسرة أو أحد أفرادها أو رقم الهاتف" className="flex-1 text-lg outline-none bg-transparent" />
       </label>
-      {loading && <p className="text-gray-500">جارِ تحميل البيانات…</p>}
-      {!loading && !needle && <p className="text-gray-500">اكتبي للبحث. عدد الأسر: {index.length}</p>}
+
+      {loading && <Loading />}
+
+      {!needle && !loading && (
+        <>
+          <p className="text-gray-600">اختاري المنطقة. عدد الأسر: {index.length}</p>
+          <div className="grid grid-cols-3 gap-4">
+            {areaCards.map(({ a, total, never }) => (
+              <Link key={a.id} to={`/desk/areas/${a.id}`} className="bg-white rounded-2xl shadow-sm p-5 hover:shadow-md border-2 border-transparent hover:border-gold">
+                <div className="flex items-center gap-2 text-navy"><MapPin className="w-5 h-5" /><span className="text-xl font-extrabold">{areaLabel(a)}</span></div>
+                <p className="mt-3 text-gray-700">{total} أسرة</p>
+                <p className={`text-sm font-bold ${never ? 'text-maroon' : 'text-green-700'}`}>{never ? `${never} لم تُحدَّث بعد` : 'كلها محدّثة'}</p>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+
       {needle && results.length === 0 && <p className="text-gray-500">لا توجد نتائج</p>}
       <ul className="space-y-2">
         {results.map(({ f }) => (
