@@ -295,8 +295,8 @@ export default function FollowUp() {
                   const fam = a.kind === 'visit' ? familyById.get(a.family_id) : null;
                   const name = a.kind === 'visit' ? `أسرة ${fam?.family_name || a.title || '—'}` : a.title || '—';
                   const sub = [a.kind === 'meeting' ? a.place : addressOf(a.family_id), a.note].filter(Boolean).join(' · ');
-                  // a visit opens its family; a meeting / communion opens the appointment itself
-                  const to = a.kind === 'visit' && a.family_id ? `/family/${a.family_id}` : `/agenda/${a.id}`;
+                  // a visit / communion / confession opens the family (the pencil edits the appointment); a meeting opens the appointment
+                  const to = a.family_id && a.kind !== 'meeting' ? `/family/${a.family_id}` : `/agenda/${a.id}`;
                   // the tick: communion -> record it; the others -> done / not done (a visit I registered counts as done by itself)
                   const onTick = () => {
                     if (done) { if (a.status === 'done') markDone(a, false); } else if (PERSON_KINDS.includes(a.kind) && a.person_id) setRecording(a); else markDone(a, true);

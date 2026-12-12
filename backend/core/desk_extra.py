@@ -1,0 +1,93 @@
+"""Call-center extras: "when was each family last updated" and "which families are visited today" (to phone them)."""
+import uuid
+
+from django.db.models import Max
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from .models import Appointment, CallLog, Family, Member
+from .permissions import get_active_member
+
+# how a phone attempt for a visit ended (the same call_logs table the daily report is built from)
+NOTICE_OUTCOMES = ('informed', 'busy', 'no_answer')
+
+
+def _desk_member(request):
+    """Call-center staff (and admins, who may look) of an active account."""
+    member = get_active_member(request.user)
+    if member is None or member.role not in ('caller', 'admin'):
+        raise PermissionDenied('Forbidden')
+    return member
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def last_updates(request):
+    """[{family_id, last_updated}] — the last time a caller recorded «تم التحديث» for each family of the church."""
+    member = _desk_member(request)
+    rows = (
+        CallLog.objects.filter(church_id=member.church_id, outcome='updated', family_id__isnull=False)
+        .values('family_id').annotate(last=Max('created_at'))
+    )
+    return Response([{'family_id': str(r['family_id']), 'last_updated': r['last'].isoformat()} for r in rows])
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def visits_of_day(request):
+    """The visits booked for ?date= (default today), grouped by the priest/servant who booked them, to tell the families."""
+    member = _desk_member(request)
+    day = parse_date(request.query_params.get('date') or '') or timezone.localdate()
+    appts = list(
+        Appointment.objects.filter(church_id=member.church_id, kind='visit', starts_on=day, deleted_at__isnull=True)
+        .exclude(family_id__isnull=True).order_by('starts_time', 'title')
+    )
+    names = {m.id: m.full_name or m.email for m in Member.objects.filter(id__in={a.created_by for a in appts})}
+    fams = {f.id: f for f in Family.objects.filter(id__in={a.family_id for a in appts})}
+
+    # the latest phone attempt per appointment (the appointment id is kept in the call's note)
+    ids = [str(a.id) for a in appts]
+    last = {}
+    for log in CallLog.objects.filter(church_id=member.church_id, outcome__in=NOTICE_OUTCOMES, note__in=ids).order_by('created_at'):
+        last[log.note] = log
+    out = []
+    for a in appts:
+        f = fams.get(a.family_id)
+        log = last.get(str(a.id))
+        out.append({
+            'appointment_id': str(a.id),
+            'family_id': str(a.family_id),
+            'family_name': f.family_name if f else a.title,
+            'phone': f.primary_phone if f else None,
+            'time': str(a.starts_time)[:5] if a.starts_time else None,
+            'status': a.status,
+            'priest_id': str(a.created_by) if a.created_by else None,
+            'priest_name': names.get(a.created_by) or '—',
+            'outcome': log.outcome if log else None,
+            'outcome_at': log.created_at.isoformat() if log else None,
+        })
+    return Response({'date': day.isoformat(), 'rows': out})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def notify_family(request):
+    """Record how the phone call «father is visiting you today» ended: informed / busy / no_answer."""
+    member = _desk_member(request)
+    outcome = request.data.get('outcome')
+    if outcome not in NOTICE_OUTCOMES:
+        raise ValidationError({'outcome': 'Invalid value'})
+    appt = Appointment.objects.filter(
+        pk=request.data.get('appointment_id') or None, church_id=member.church_id, kind='visit', deleted_at__isnull=True
+    ).first()
+    if appt is None:
+        raise ValidationError({'appointment_id': 'Not found'})
+    log = CallLog.objects.create(
+        id=uuid.uuid4(), church_id=member.church_id, family_id=appt.family_id, outcome=outcome,
+        note=str(appt.id), created_by=member.id, created_at=timezone.now(),
+    )
+    return Response({'id': str(log.id), 'outcome': outcome, 'outcome_at': log.created_at.isoformat()}, status=201)
