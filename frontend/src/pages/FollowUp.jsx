@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Check, X, Clock, Plus, Pencil, CalendarRange } from 'lucide-react';
+import TabHeader, { AddButton } from '../components/TabHeader.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { useAuth } from '../auth.jsx';
 import { useTables, addressLookup } from '../data.js';
@@ -139,18 +140,9 @@ export default function FollowUp() {
 
   return (
     <div className="flex flex-col min-h-dvh pb-28 overflow-x-hidden">
-      <header className="bg-navy text-white p-4 pb-5 rounded-b-2xl shadow-md border-b-4 border-gold">
-        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-          <h1 className="min-w-0 text-2xl font-bold">مواعيدي</h1>
-          <button
-            type="button" onClick={() => navigate(addUrl(picked || todayIso), { state: { from: picked } })}
-            className="flex shrink-0 items-center gap-1.5 rounded-xl border border-gold bg-maroon px-4 py-2 text-sm font-bold text-white"
-          >
-            <Plus className="h-4 w-4 text-gold" strokeWidth={3} />موعد
-          </button>
-        </div>
-        <p className="mt-2 text-sm text-white/80">اختر يومًا لعرض المواعيد والزيارات</p>
-      </header>
+      <TabHeader title="مواعيدي" subtitle="اختر يومًا لعرض المواعيد والزيارات">
+        <AddButton label="موعد" onClick={() => navigate(addUrl(picked || todayIso), { state: { from: picked } })} />
+      </TabHeader>
 
       <main className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <div className="flex items-stretch gap-2">

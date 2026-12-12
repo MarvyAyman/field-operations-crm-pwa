@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Download, Plus } from 'lucide-react';
-import { PageHeader, ListSkeleton } from '../components/ui.jsx';
+import { Download } from 'lucide-react';
+import { ListSkeleton } from '../components/ui.jsx';
+import TabHeader, { AddButton } from '../components/TabHeader.jsx';
 import { useTables, lookupLabel } from '../data.js';
 import {
   PAGE_SIZE, PERIODS, buildConfessors, baseFilter, periodFilter, countRange, priestsOf,
@@ -55,7 +56,7 @@ export default function MyChildren() {
   if (loading) {
     return (
       <div className="pb-32">
-        <PageHeader title="سجل الاعتراف" subtitle="متابعة تواريخ الاعتراف" />
+        <TabHeader title="سجل الاعتراف" subtitle="متابعة تواريخ الاعتراف" />
         <ListSkeleton />
       </div>
     );
@@ -64,20 +65,12 @@ export default function MyChildren() {
 
   return (
     <div className="pb-32">
-      <PageHeader
-        title="سجل الاعتراف"
-        subtitle="متابعة تواريخ الاعتراف"
-        action={(
-          <div className="flex items-center gap-2">
-            <button type="button" aria-label="تصدير" onClick={() => setSheet({ type: 'export' })} disabled={list.length === 0} className="h-10 w-10 rounded-xl border border-white/30 bg-white/10 flex items-center justify-center disabled:opacity-40">
-              <Download className="w-5 h-5 text-white" />
-            </button>
-            <button type="button" aria-label="إضافة معترف" onClick={() => setSheet({ type: 'add' })} className="h-10 w-10 rounded-xl border border-gold bg-maroon flex items-center justify-center">
-              <Plus className="w-6 h-6 text-gold" />
-            </button>
-          </div>
-        )}
-      />
+      <TabHeader title="سجل الاعتراف" subtitle="متابعة تواريخ الاعتراف">
+        <button type="button" aria-label="تصدير" onClick={() => setSheet({ type: 'export' })} disabled={list.length === 0} className="h-10 w-10 rounded-xl border border-white/30 bg-white/10 flex items-center justify-center disabled:opacity-40">
+          <Download className="w-5 h-5 text-white" />
+        </button>
+        <AddButton label="معترف" onClick={() => setSheet({ type: 'add' })} />
+      </TabHeader>
 
       <div className="p-4 space-y-4">
         {/* the main priests: a priest's own account opens on his children */}

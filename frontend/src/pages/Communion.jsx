@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Archive, Plus } from 'lucide-react';
+import { Archive } from 'lucide-react';
 import { ListSkeleton } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
 import { useTables } from '../data.js';
@@ -14,6 +14,7 @@ import HistorySheet from '../communion/HistorySheet.jsx';
 import AddCommunionSheet from '../communion/AddCommunionSheet.jsx';
 import RecordSheet from '../confession/RecordSheet.jsx';
 import { updateRow } from '../db';
+import TabHeader, { AddButton } from '../components/TabHeader.jsx';
 import FilterBar from '../components/FilterBar.jsx';
 import { rowMatches, SCOPES } from '../rowSearch.js';
 
@@ -52,10 +53,7 @@ export default function Communion() {
   if (loading) {
     return (
       <div className="pb-32">
-        <header className="bg-navy text-white px-5 pt-6 pb-5 rounded-b-3xl border-b-4 border-gold shadow-md">
-          <h1 className="text-3xl font-extrabold">المتناولون</h1>
-          <p className="text-sm text-white/80 mt-1">سجل المتابعة والمناولة</p>
-        </header>
+        <TabHeader title="المتناولون" subtitle="سجل المتابعة والمناولة" />
         <ListSkeleton />
       </div>
     );
@@ -65,15 +63,9 @@ export default function Communion() {
 
   return (
     <div className="pb-32">
-      <header className="bg-navy text-white px-5 pt-6 pb-5 rounded-b-3xl border-b-4 border-gold shadow-md flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-extrabold">المتناولون</h1>
-          <p className="text-sm text-white/80 mt-1">سجل المتابعة والمناولة</p>
-        </div>
-        <button type="button" onClick={() => setSheet({ type: 'add' })} className="flex items-center gap-2 rounded-xl border border-gold bg-maroon px-4 py-3 font-bold">
-          <Plus className="w-5 h-5 text-gold" /> إضافة متناول
-        </button>
-      </header>
+      <TabHeader title="المتناولون" subtitle="سجل المتابعة والمناولة">
+        <AddButton label="متناول" onClick={() => setSheet({ type: 'add' })} />
+      </TabHeader>
 
       <div className="p-4 space-y-4">
         <FilterBar

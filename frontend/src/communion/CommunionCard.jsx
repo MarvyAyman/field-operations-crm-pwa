@@ -94,7 +94,7 @@ export default function CommunionCard({ row, me, onRecord, onHistory, onArchive,
           )}
         </div>
 
-        <div className="w-[38%] shrink-0 border-r border-gray-200 p-3 my-3 space-y-1.5 text-right">
+        <div className="w-[38%] shrink-0 self-start border-r border-gray-200 p-3 my-4 space-y-1.5 text-right">
           {row.archived ? (
             <>
               <p className="text-xs text-gray-500">سبب الأرشفة</p>
