@@ -63,9 +63,10 @@ export default function CommunionCard({ row, me, onRecord, onHistory, onArchive,
       <div
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         style={{ transform: `translateX(${dx}px)`, transition: dx ? 'none' : 'transform 0.2s', touchAction: 'pan-y' }}
-        className="relative bg-white rounded-2xl border border-gold/30 shadow-sm flex"
+        className="relative bg-white rounded-2xl border border-gold/30 shadow-sm"
       >
-        <div className="flex-1 min-w-0 p-4 space-y-2">
+        <div className="flex">
+        <div className="flex-1 min-w-0 p-4 pb-3 space-y-2">
           {row.person?.family_id ? (
             <Link to={`/family/${row.person.family_id}`} className="block space-y-2" aria-label={`فتح أسرة ${row.name}`}>
               <span className="block text-xl font-extrabold text-navy leading-snug">{row.name}</span>
@@ -78,23 +79,9 @@ export default function CommunionCard({ row, me, onRecord, onHistory, onArchive,
             </>
           )}
           <PhoneCopy phone={row.phone} />
-          {row.archived ? (
-            <button type="button" onClick={() => onRestore(row)} className="mt-1 flex items-center gap-2 rounded-xl border border-navy/30 px-4 py-2.5 font-bold text-navy">
-              <RotateCcw className="w-4 h-4" /> استرجاع للقائمة
-            </button>
-          ) : (
-            <div className="flex gap-2 pt-1">
-              {row.phone && (
-                <a href={`tel:${row.phone}`} aria-label="اتصال" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold bg-cream text-maroon"><Phone className="w-5 h-5" /></a>
-              )}
-              <button type="button" onClick={() => onRecord(row)} className="flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-maroon px-4 text-sm font-bold text-white">
-                <CheckCircle2 className="w-4 h-4 text-gold" /> تسجيل مناولة
-              </button>
-            </div>
-          )}
         </div>
 
-        <div className="w-[38%] shrink-0 self-start border-r border-gray-200 p-3 my-4 space-y-1.5 text-right">
+        <div className="w-[38%] shrink-0 border-r border-gray-200 p-3 my-3 space-y-1.5 text-right">
           {row.archived ? (
             <>
               <p className="text-xs text-gray-500">سبب الأرشفة</p>
@@ -110,6 +97,23 @@ export default function CommunionCard({ row, me, onRecord, onHistory, onArchive,
           )}
           {row.note && <p className="rounded-lg bg-cream px-2 py-1.5 text-xs text-gray-700">{row.note}</p>}
           <button type="button" onClick={() => onHistory(row)} className="text-sm font-bold text-maroon">عرض السجل ←</button>
+        </div>
+        </div>
+        <div className="px-4 pb-4">
+          {row.archived ? (
+            <button type="button" onClick={() => onRestore(row)} className="flex items-center gap-2 rounded-xl border border-navy/30 px-4 py-2.5 font-bold text-navy">
+              <RotateCcw className="w-4 h-4" /> استرجاع للقائمة
+            </button>
+          ) : (
+            <div className="flex gap-2">
+              {row.phone && (
+                <a href={`tel:${row.phone}`} aria-label="اتصال" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold bg-cream text-maroon"><Phone className="w-5 h-5" /></a>
+              )}
+              <button type="button" onClick={() => onRecord(row)} className="flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-maroon px-4 text-sm font-bold text-white">
+                <CheckCircle2 className="w-4 h-4 text-gold" /> تسجيل مناولة
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </li>
