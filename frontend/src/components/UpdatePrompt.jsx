@@ -57,7 +57,7 @@ export default function UpdatePrompt() {
     >
       {showUpdate ? (
         <>
-          <span className="font-bold">يوجد تحديثات</span>
+          <span className="font-bold">يوجد إصدار جديد من التطبيق</span>
           <span className="flex gap-2 shrink-0">
             <button type="button" onClick={later} className="px-3 py-1 rounded-lg bg-white/10">لاحقاً</button>
             <button type="button" onClick={update} className="px-3 py-1 rounded-lg bg-gold text-navy font-bold">تحديث</button>
