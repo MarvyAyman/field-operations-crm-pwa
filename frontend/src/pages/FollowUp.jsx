@@ -136,13 +136,11 @@ export default function FollowUp() {
                 const hasAppt = apptByDay.has(key);
                 const isToday = key === todayIso;
                 // the chosen week / dates are one continuous gold band; it is rounded where it starts / ends and at the row edges
-                const inPeriod = !out && ((from && to) || (!custom && kind === 'week')) && key >= range.from && key <= range.to;   // dates: only once BOTH are chosen; the greyed days of the other months are never highlighted (they show in their own month)
-              // each row of the band is a rounded pill; it stays flat only where the period goes on into the previous / next month
+                const inPeriod = ((from && to) || (!custom && kind === 'week')) && key >= range.from && key <= range.to;   // dates: only once BOTH are chosen; the greyed days of the next / previous month are highlighted too, so the band reads as one piece
+              // each row of the band is a rounded pill; it stays flat only where the period goes on past the first / last day shown
               const col = idx % 7;                                   // 0 = Saturday = the right edge (the page is RTL)
-              const startsHere = key === range.from || col === 0 || cells[idx - 1]?.out;
-              const endsHere = key === range.to || col === 6 || cells[idx + 1]?.out;
-              const bandStart = inPeriod && startsHere && !(d === 1 && range.from < key);
-              const bandEnd = inPeriod && endsHere && !(d === days && range.to > key);
+              const bandStart = inPeriod && (key === range.from || (col === 0 && !(idx === 0 && range.from < key)));
+              const bandEnd = inPeriod && (key === range.to || (col === 6 && !(idx === cells.length - 1 && range.to > key)));
               const [cy, cm] = key.split('-').map(Number);
                 return (
                   <div key={key} className="relative flex min-w-0">

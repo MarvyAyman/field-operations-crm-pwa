@@ -2,10 +2,12 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { releasesPlugin } from './releasesPlugin.js'
 
 export default defineConfig({
   plugins: [
     react(),
+    releasesPlugin(),
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
