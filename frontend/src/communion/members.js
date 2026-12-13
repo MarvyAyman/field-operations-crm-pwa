@@ -5,8 +5,8 @@ import { KIND, monthStart, monthsAgo, todayIso, PAGE_SIZE } from '../confession/
 
 export { PAGE_SIZE };
 export const REASONS = [
-  { key: 'deceased', label: 'تنيّح', hint: 'انتقل إلى الأخدار السماوية' },
-  { key: 'recovered', label: 'خفّ ونزل للكنيسة', hint: 'تحسّنت صحته ولم يعد يحتاج مناولة بالبيت' },
+  { key: 'deceased', label: 'تنيّح', choice: 'تنيح / تنيحت' },
+  { key: 'recovered', label: 'خفّ ونزل للكنيسة' },
 ];
 export const reasonLabel = (key) => REASONS.find((r) => r.key === key)?.label || '';
 

@@ -44,8 +44,7 @@ export default function ArchiveSheet({ row, lookups, onClose }) {
                 key={r.key} type="button" role="radio" aria-checked={reason === r.key} onClick={() => { setReason(r.key); setError(''); }}
                 className={`w-full rounded-xl border-2 p-3.5 text-right ${reason === r.key ? 'border-maroon bg-maroon/5' : 'border-gray-200 bg-white'}`}
               >
-                <span className="block font-extrabold text-navy">{r.label}</span>
-                <span className="block text-sm text-gray-500">{r.hint}</span>
+                <span className="block font-extrabold text-navy">{r.choice || r.label}</span>
               </button>
             ))}
           </div>
