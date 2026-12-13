@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Archive } from 'lucide-react';
 import { ListSkeleton } from '../components/ui.jsx';
@@ -34,8 +34,9 @@ export default function Communion() {
   const [showArchived, setShowArchived] = useState(false);
   const [q, setQ] = useState('');
   const [scope, setScope] = useState('all');
-  const [sheet, setSheet] = useState(() => (back?.mode === 'communion' ? { type: 'add', personId: back.personId } : null));   // { type: 'add' | 'record' | 'history' | 'archive', row? }
-  useEffect(() => { if (back) navigate('.', { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sheetState, setSheet] = useState(null);   // { type: ..., row? }
+  // coming back from the search (a person chosen, or the search cancelled) opens the «add» sheet again, even without a reload
+  const sheet = sheetState ?? (back?.mode === 'communion' ? { type: 'add', personId: back.personId } : null);   // { type: 'add' | 'record' | 'history' | 'archive', row? }
   const all = useMemo(() => buildCommunion(data), [data]);
   const active = useMemo(() => all.filter((r) => !r.archived), [all]);
   const archived = useMemo(() => all.filter((r) => r.archived), [all]);
@@ -58,7 +59,7 @@ export default function Communion() {
       </div>
     );
   }
-  const close = () => setSheet(null);
+  const close = () => { setSheet(null); if (back) navigate('.', { replace: true, state: null }); };
   const open = (type) => (row) => setSheet({ type, row });
 
   return (

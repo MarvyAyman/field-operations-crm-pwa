@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { ListSkeleton } from '../components/ui.jsx';
@@ -34,8 +34,9 @@ export default function MyChildren() {
   const [period, setPeriod] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [sheet, setSheet] = useState(() => (back?.mode === 'confession' ? { type: 'add', personId: back.personId } : null));   // { type: 'add' | 'record' | 'history', row? }
-  useEffect(() => { if (back) navigate('.', { replace: true, state: null }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sheetState, setSheet] = useState(null);   // { type: ..., row? }
+  // coming back from the search (a person chosen, or the search cancelled) opens the «add» sheet again, even without a reload
+  const sheet = sheetState ?? (back?.mode === 'confession' ? { type: 'add', personId: back.personId } : null);   // { type: 'add' | 'record' | 'history', row? }
   const priests = useMemo(() => priestsOf(data.lookup_values), [data.lookup_values]);
   const all = useMemo(() => buildConfessors(data), [data]);
   const autoPriest = useMemo(() => priestOfUser(priests, user?.name, (p) => lookupLabel(p)), [priests, user?.name]);
@@ -61,7 +62,7 @@ export default function MyChildren() {
       </div>
     );
   }
-  const close = () => setSheet(null);
+  const close = () => { setSheet(null); if (back) navigate('.', { replace: true, state: null }); };
 
   return (
     <div className="pb-32">

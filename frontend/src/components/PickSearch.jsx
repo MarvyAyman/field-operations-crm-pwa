@@ -8,7 +8,7 @@ import { INDEX_TABLES, cachedIndex, runSearch, tokensOf } from '../searchIndex.j
 import { cachedPersonIndex, findPeople } from '../agenda/appointments.js';
 import { buildCommunion } from '../communion/members.js';
 import { buildConfessors, fmtDate } from '../confession/confessors.js';
-import { endPick, finishPick, finishPickFamily, MODE_LABEL } from '../pickSession.js';
+import { cancelPick, endPick, finishPick, finishPickFamily, MODE_LABEL } from '../pickSession.js';
 
 const TABLES = [...new Set([...INDEX_TABLES, 'communion_members', 'person_events'])];
 const ADD_FILTERS = [['all', 'الكل'], ['families', 'الأسر'], ['people', 'الأفراد'], ['streets', 'الشوارع'], ['buildings', 'المباني'], ['areas', 'المناطق'], ['notes', 'الملاحظات'], ['phones', 'التليفونات']];
@@ -33,11 +33,11 @@ export default function PickSearch({ pick, onClose }) {
 
   useEffect(() => { inputRef.current?.focus(); }, []);
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') { endPick(); onClose(); } };
+    const onKey = (e) => { if (e.key === 'Escape') { cancelPick(navigate); onClose(); } };
     window.addEventListener('keydown', onKey);
     const unlock = lockScroll();
     return () => { window.removeEventListener('keydown', onKey); unlock(); };
-  }, [onClose]);
+  }, [onClose, navigate]);
 
   // add: any person, best matches first; their families (to open the family page in the same mode). The chips narrow it
   // exactly like the global search: all / families / people / streets / buildings / areas / notes / phones
@@ -77,7 +77,7 @@ export default function PickSearch({ pick, onClose }) {
     return who ? `سجلها ${who}` : '';
   };
 
-  const cancel = () => { endPick(); onClose(); };
+  const cancel = () => { cancelPick(navigate); onClose(); };
   const listed = (r) => (communion ? r.state === 'active' : r.conf);
 
   return (

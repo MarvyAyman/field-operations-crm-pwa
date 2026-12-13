@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Pencil, Phone, Trash2, ClipboardList, Copy, Check, ChevronDown, StickyNote } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
-import { usePick, endPick, finishPick, MODE_LABEL } from '../pickSession.js';
+import { usePick, cancelPick, finishPick, MODE_LABEL } from '../pickSession.js';
 import { priestsOf } from '../confession/confessors.js';
 import BottomSheet from '../components/BottomSheet.jsx';
 import Pagination from '../components/Pagination.jsx';
@@ -185,7 +185,7 @@ export default function Family() {
       {picking && (
         <div className="sticky top-0 z-30 flex items-center gap-3 bg-gold px-4 py-3 text-navy shadow">
           <p className="flex-1 text-sm font-bold">{picking.purpose === 'agenda' ? 'اضغط «اختيار» بجانب الشخص المطلوب للموعد' : `وضع الإضافة إلى ${MODE_LABEL[picking.mode]}: اضغط + بجانب الشخص المطلوب`}</p>
-          <button type="button" onClick={endPick} className="shrink-0 rounded-lg bg-white/70 px-3 py-1.5 text-sm font-bold">إلغاء</button>
+          <button type="button" onClick={() => cancelPick(navigate)} className="shrink-0 rounded-lg bg-white/70 px-3 py-1.5 text-sm font-bold">إلغاء</button>
         </div>
       )}
       <div className="p-4 space-y-6">
