@@ -42,6 +42,15 @@ export function cancelPick(navigate) {
   if (s && s.purpose === 'sheet') navigate(s.returnTo, { state: { picked: { personId: null, mode: s.mode }, draft: s.draft || null } });
 }
 
+// «إلغاء» on the family page: back to the page that started the mode with its search open again
+// (the mode stays on; closing the search with ✕ is what ends it and reopens the «add» sheet)
+export function backToPickSearch(navigate) {
+  const s = getPick();
+  if (s?.purpose !== 'sheet') { endPick(); return; }
+  navigate(s.returnTo);
+  setTimeout(() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT)), 0);
+}
+
 // a family was chosen (visit mode)
 export function finishPickFamily(navigate, familyId) {
   const s = getPick();
