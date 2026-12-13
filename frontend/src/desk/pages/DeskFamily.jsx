@@ -55,9 +55,9 @@ export default function DeskFamily() {
     <div className="space-y-6">
       <Link to={backTo} className="inline-flex items-center gap-1 text-maroon font-bold"><ChevronRight className="w-5 h-5" /> {nav?.backLabel || 'رجوع للبحث'}</Link>
 
-      <header className="bg-white rounded-2xl shadow-sm p-5 flex items-center justify-between">
+      <header className="bg-white rounded-2xl shadow-sm p-4 lg:p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-extrabold text-navy">أسرة {family.family_name}</h1>
+          <h1 className="text-2xl lg:text-3xl font-extrabold text-navy">أسرة {family.family_name}</h1>
           {area && <p className="text-gray-600 mt-1">{areaLabel(area)}</p>}
         </div>
         {family.primary_phone && (
@@ -69,7 +69,7 @@ export default function DeskFamily() {
 
       <section className="bg-white rounded-2xl shadow-sm p-5">
         <h2 className="flex items-center gap-2 text-xl font-extrabold text-navy mb-3"><MapPin className="w-5 h-5" /> بيانات الموقع والمنزل</h2>
-        <dl className="grid grid-cols-3 gap-4">
+        <dl className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-4">
           {place.filter(([, v]) => v).map(([k, v]) => (
             <div key={k}><dt className="text-sm text-gray-500">{k}</dt><dd className="font-bold text-navy">{v}</dd></div>
           ))}
@@ -78,7 +78,7 @@ export default function DeskFamily() {
 
       <section className="bg-white rounded-2xl shadow-sm overflow-hidden">
         <h2 className="p-4 text-xl font-extrabold text-navy">أفراد الأسرة ({people.length})</h2>
-        <table className="w-full text-right">
+        <div className="overflow-x-auto"><table className="w-full min-w-[40rem] text-right">
           <thead className="bg-gray-100 text-navy">
             <tr><th className="p-3">الاسم</th><th className="p-3">صلة القرابة</th><th className="p-3">الهاتف</th><th className="p-3">المهنة</th><th className="p-3">أب الاعتراف</th><th className="p-3">الميلاد</th></tr>
           </thead>
@@ -98,7 +98,7 @@ export default function DeskFamily() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <section className="bg-white rounded-2xl shadow-sm p-5 space-y-3">

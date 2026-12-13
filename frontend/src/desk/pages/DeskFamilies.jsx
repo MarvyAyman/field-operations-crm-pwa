@@ -41,25 +41,34 @@ export default function DeskFamilies() {
       stats.set(id, s);
     }
     return data.areas
+      .filter((a) => a.kind !== 'other_church')
       .map((a) => ({ a, ...(stats.get(a.id) || { total: 0, never: 0 }) }))
       .sort((x, y) => areaLabel(x.a).localeCompare(areaLabel(y.a), 'ar', { numeric: true }));
   }, [data, updates.rows]);
 
+  // families that live in one of our own areas (not the ones moved to other churches)
+  const ownFamily = useMemo(() => {
+    const own = new Set(data.areas.filter((a) => a.kind !== 'other_church').map((a) => a.id));
+    const streetOk = new Set(data.streets.filter((s) => own.has(s.area_id)).map((s) => s.id));
+    const buildingOk = new Set(data.buildings.filter((b) => streetOk.has(b.street_id)).map((b) => b.id));
+    return (f) => buildingOk.has(f.building_id);
+  }, [data.areas, data.streets, data.buildings]);
+
   const index = useMemo(() => {
     const members = new Map();
     for (const p of data.people) members.set(p.family_id, `${members.get(p.family_id) ?? ''} ${p.full_name ?? ''} ${p.extra?.phone ?? ''} ${p.extra?.phone2 ?? ''}`);
-    return data.families.filter((f) => !f.moved).map((f) => ({ f, key: searchKey(`${f.family_name} ${f.primary_phone ?? ''} ${members.get(f.id) ?? ''}`) }));
-  }, [data]);
+    return data.families.filter((f) => !f.moved && ownFamily(f)).map((f) => ({ f, key: searchKey(`${f.family_name} ${f.primary_phone ?? ''} ${members.get(f.id) ?? ''}`) }));
+  }, [data, ownFamily]);
 
   const needle = searchKey(q);
   const results = needle ? index.filter((x) => x.key.includes(needle)).slice(0, SHOWN) : [];
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-extrabold text-navy">تحديث الأسر</h1>
+      <h1 className="text-2xl lg:text-3xl font-extrabold text-navy">تحديث الأسر</h1>
       <label className="flex items-center gap-3 bg-white rounded-2xl shadow-sm p-4">
         <Search className="w-6 h-6 text-gray-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="أو ابحثي مباشرة باسم الأسرة أو أحد أفرادها أو رقم الهاتف" className="flex-1 text-lg outline-none bg-transparent" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحثي باسم الأسرة أو أحد أفرادها أو الهاتف" className="flex-1 min-w-0 text-base lg:text-lg outline-none bg-transparent" />
       </label>
 
       {loading && <Loading />}
@@ -67,7 +76,7 @@ export default function DeskFamilies() {
       {!needle && !loading && (
         <>
           <p className="text-gray-600">اختاري المنطقة. عدد الأسر: {index.length}</p>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4">
             {areaCards.map(({ a, total, never }) => (
               <Link key={a.id} to={`/desk/areas/${a.id}`} className="bg-white rounded-2xl shadow-sm p-5 hover:shadow-md border-2 border-transparent hover:border-gold">
                 <div className="flex items-center gap-2 text-navy"><MapPin className="w-5 h-5" /><span className="text-xl font-extrabold">{areaLabel(a)}</span></div>

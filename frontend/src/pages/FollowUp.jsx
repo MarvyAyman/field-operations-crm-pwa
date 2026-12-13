@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Check, X, Clock, Plus, Pencil, CalendarRange } from 'lucide-react';
 import TabHeader, { AddButton } from '../components/TabHeader.jsx';
@@ -64,6 +64,12 @@ export default function FollowUp() {
   const [to, setTo] = useState('');
   const [showRange, setShowRange] = useState(false); // the "فترة مخصصة" dates
   const custom = !!(from || to);
+  const [swapped, setSwapped] = useState(false);   // short note after the two dates were put in the right order
+  // the second date can't be before the first: the two are exchanged and the person is told
+  const pickFrom = (v) => { if (v && to && v > to) { setFrom(to); setTo(v); setSwapped(true); } else { setFrom(v); setSwapped(false); } };
+  const pickTo = (v) => { if (v && from && v < from) { setTo(from); setFrom(v); setSwapped(true); } else { setTo(v); setSwapped(false); } };
+  const swipe = useRef(null);   // the finger on the calendar: start point + whether it is a sideways drag
+  const [drag, setDrag] = useState({ x: 0, anim: false });   // the calendar follows the finger, then slides to the next month
   const range = custom ? customRange(from, to) : periodRange(kind, now);
 
   // my visits by day (a visit not yet synced was made on this phone, so it is mine too)
@@ -97,15 +103,88 @@ export default function FollowUp() {
   })();
 
   const { y, m } = cursor;
-  const offset = (new Date(y, m, 1).getDay() + 1) % 7; // Saturday = 0
-  const days = new Date(y, m + 1, 0).getDate();
-  // the grid also shows the last days of the previous month and the first of the next (greyed)
-  const cells = [];
-  for (let i = 0; i < offset; i += 1) { const dt = new Date(y, m, i - offset + 1); cells.push({ key: iso(dt.getFullYear(), dt.getMonth(), dt.getDate()), d: dt.getDate(), out: true }); }
-  for (let d = 1; d <= days; d += 1) cells.push({ key: iso(y, m, d), d, out: false });
-  for (let d = 1; cells.length % 7; d += 1) { const dt = new Date(y, m + 1, d); cells.push({ key: iso(dt.getFullYear(), dt.getMonth(), dt.getDate()), d: dt.getDate(), out: true }); }
-  const rows = cells.length / 7;
   const move = (delta) => setCursor(({ y: cy, m: cm }) => { const d = new Date(cy, cm + delta, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const neighbour = (delta) => { const d = new Date(y, m + delta, 1); return { y: d.getFullYear(), m: d.getMonth() }; };
+  const next = neighbour(1);
+  const prev = neighbour(-1);
+  const wrap = useRef(null);
+  // commit a month change with the same slide the finger started (also used by the arrows)
+  const slide = (dir) => {
+    if (drag.anim) return;
+    const w = wrap.current?.clientWidth || 320;
+    setDrag({ x: dir * w, anim: true });
+    setTimeout(() => { move(dir); setDrag({ x: 0, anim: false }); }, 260);
+  };
+  // one month of the calendar; the previous and next month sit beside it so they slide in while the finger drags
+  const renderGrid = (y, m, pct) => {
+    const offset = (new Date(y, m, 1).getDay() + 1) % 7; // Saturday = 0
+    const days = new Date(y, m + 1, 0).getDate();
+    // the grid also shows the last days of the previous month and the first of the next (greyed)
+    const cells = [];
+    for (let i = 0; i < offset; i += 1) { const dt = new Date(y, m, i - offset + 1); cells.push({ key: iso(dt.getFullYear(), dt.getMonth(), dt.getDate()), d: dt.getDate(), out: true }); }
+    for (let d = 1; d <= days; d += 1) cells.push({ key: iso(y, m, d), d, out: false });
+    for (let d = 1; cells.length % 7; d += 1) { const dt = new Date(y, m + 1, d); cells.push({ key: iso(dt.getFullYear(), dt.getMonth(), dt.getDate()), d: dt.getDate(), out: true }); }
+    const rows = cells.length / 7;
+    return (
+            <div
+              key={`${y}-${m}`} data-page={pct === 0 ? 'cur' : 'side'} inert={pct !== 0} aria-hidden={pct !== 0 ? 'true' : undefined}
+              className="grid grid-cols-[repeat(7,minmax(0,1fr))] pt-1"
+              style={{ gridArea: '1 / 1', gridTemplateRows: `repeat(${rows}, minmax(4.5rem, 1fr))`, transform: `translateX(calc(${pct}% + ${drag.x}px))`, transition: drag.anim ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none' }}
+            >
+              {cells.map(({ key, d, out }, idx) => {
+                const hasVisit = byDay.has(key);
+                const hasAppt = apptByDay.has(key);
+                const isToday = key === todayIso;
+                // the chosen week / dates are one continuous gold band; it is rounded where it starts / ends and at the row edges
+                const inPeriod = !out && ((from && to) || (!custom && kind === 'week')) && key >= range.from && key <= range.to;   // dates: only once BOTH are chosen; the greyed days of the other months are never highlighted (they show in their own month)
+              // each row of the band is a rounded pill; it stays flat only where the period goes on into the previous / next month
+              const col = idx % 7;                                   // 0 = Saturday = the right edge (the page is RTL)
+              const startsHere = key === range.from || col === 0 || cells[idx - 1]?.out;
+              const endsHere = key === range.to || col === 6 || cells[idx + 1]?.out;
+              const bandStart = inPeriod && startsHere && !(d === 1 && range.from < key);
+              const bandEnd = inPeriod && endsHere && !(d === days && range.to > key);
+              const [cy, cm] = key.split('-').map(Number);
+                return (
+                  <div key={key} className="relative flex min-w-0">
+                    {inPeriod && <span aria-hidden="true" data-band className={`absolute inset-y-0.5 inset-x-0 bg-gold/25 ${bandStart ? 'rounded-r-[2rem]' : ''} ${bandEnd ? 'rounded-l-[2rem]' : ''}`} />}
+                  <button
+                    type="button"
+                    onClick={() => setPicked(key)}
+                    aria-label={`${dayTitle(cy, cm - 1, d)}${hasAppt ? ' — فيه مواعيد' : ''}${hasVisit ? ' — فيه زيارات' : ''}`}
+                    className="relative m-0.5 flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-lg font-bold"
+                  >
+                    <span className={`flex h-8 w-8 items-center justify-center rounded-full ${isToday ? 'bg-maroon text-white' : out ? 'text-gray-300' : 'text-navy'}`}>{ar(d)}</span>
+                    <span className="flex min-h-[1.375rem] flex-col items-center justify-start gap-0.5">
+                      {(() => {
+                        // everything the day holds as small marks; 4 or 5 of them go on two lines (3 over 2) so they never get squeezed
+                        const marks = [];
+                        if (hasVisit && (shown.size === 0 || shown.has('done'))) marks.push('done');
+                        for (const k of KIND_ORDER) {
+                          if ((shown.size === 0 || shown.has(k)) && apptByDay.get(key)?.some((a) => a.kind === k && !(k === 'visit' && isDone(a)))) marks.push(k);
+                        }
+                        const perRow = marks.length > 3 ? 3 : marks.length || 1;
+                        const lines = [];
+                        for (let n = 0; n < marks.length; n += perRow) lines.push(marks.slice(n, n + perRow));
+                        return lines.map((line, n) => (
+                          <span key={n} className="flex h-3.5 items-center justify-center gap-1">
+                            {line.map((k) => k === 'done' ? (
+                              <span key={k} className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ${out ? 'bg-gold/15' : 'bg-gold/30'}`}>
+                                <Check data-tick className="h-2.5 w-2.5" strokeWidth={3.5} />
+                              </span>
+                            ) : (
+                              <span key={k} data-dot={k} className={`h-2 w-2 rounded-full ${KINDS[k].dot} ${out ? 'opacity-40' : ''}`} />
+                            ))}
+                          </span>
+                        ));
+                      })()}
+                    </span>
+                  </button>
+                  </div>
+                );
+              })}
+            </div>
+    );
+  };
 
   const familyById = useMemo(() => new Map(data.families.map((f) => [f.id, f])), [data.families]);
   const buildingById = useMemo(() => new Map(data.buildings.map((b) => [b.id, b])), [data.buildings]);
@@ -163,74 +242,61 @@ export default function FollowUp() {
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <label className="flex min-w-[9.5rem] flex-1 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
               <span className="text-gray-500">من</span>
-              <input type="date" aria-label="من تاريخ" value={from} onChange={(e) => setFrom(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-bold text-navy" />
+              <input type="date" aria-label="من تاريخ" value={from} onChange={(e) => pickFrom(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-bold text-navy" />
             </label>
             <label className="flex min-w-[9.5rem] flex-1 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
               <span className="text-gray-500">إلى</span>
-              <input type="date" aria-label="إلى تاريخ" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-bold text-navy" />
+              <input type="date" aria-label="إلى تاريخ" value={to} onChange={(e) => pickTo(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm font-bold text-navy" />
             </label>
+            {swapped && <p role="status" className="w-full text-xs font-bold text-amber-700">التاريخ الثاني كان قبل الأول، فبدّلتهما لك.</p>}
             {custom && (
-              <button type="button" onClick={() => { setFrom(''); setTo(''); }} aria-label="مسح المدة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-gray-200 text-gray-500"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => { setFrom(''); setTo(''); setSwapped(false); }} aria-label="مسح المدة" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-gray-200 text-gray-500"><X className="w-5 h-5" /></button>
             )}
           </div>
         )}
 
         <div className="flex items-center justify-between">
-          <button type="button" onClick={() => move(-1)} aria-label="الشهر السابق" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm">
+          <button type="button" onClick={() => slide(-1)} aria-label="الشهر السابق" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm">
             <ChevronRight className="w-5 h-5" />
           </button>
           <h2 className="min-w-0 text-center text-2xl font-bold text-navy">{monthName(y, m)}</h2>
-          <button type="button" onClick={() => move(1)} aria-label="الشهر التالي" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm">
+          <button type="button" onClick={() => slide(1)} aria-label="الشهر التالي" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm">
             <ChevronLeft className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col rounded-2xl border border-gray-200 bg-white p-2 shadow-sm">
+        <div
+          className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white p-2 shadow-sm"
+          style={{ touchAction: 'pan-y' }}
+          onTouchStart={(e) => { const { clientX: x, clientY: y0 } = e.touches[0]; swipe.current = { x, y: y0, h: null, lx: x, lt: e.timeStamp, v: 0 }; }}
+          onTouchMove={(e) => {
+            const s0 = swipe.current;
+            if (!s0 || drag.anim) return;
+            const cx = e.touches[0].clientX;
+            const dx = cx - s0.x;
+            const dy = e.touches[0].clientY - s0.y;
+            if (s0.h === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) s0.h = Math.abs(dx) > Math.abs(dy) * 1.2;   // sideways drag or a scroll?
+            if (e.timeStamp > s0.lt) { s0.v = (cx - s0.lx) / (e.timeStamp - s0.lt); s0.lx = cx; s0.lt = e.timeStamp; }   // finger speed, px per ms
+            if (s0.h) setDrag({ x: dx, anim: false });
+          }}
+          onTouchEnd={() => {
+            const s0 = swipe.current; swipe.current = null;
+            if (!s0?.h) return;
+            const w = wrap.current?.clientWidth || 320;
+            const dx = drag.x;
+            // like Google Calendar: a third of the width, or a quick flick, changes the month; otherwise it springs back
+            const flick = Math.abs(s0.v) > 0.5 && Math.abs(dx) > 40;
+            if (Math.abs(dx) < w / 3 && !flick) { setDrag({ x: 0, anim: true }); setTimeout(() => setDrag({ x: 0, anim: false }), 260); return; }
+            slide(dx > 0 || (flick && s0.v > 0) ? 1 : -1);   // right = the next month (its arrow is on the left), left = the previous
+          }}
+        >
           <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] border-b border-gray-100 pb-2 text-center text-[11px] text-gray-500">
             {WEEK.map((w) => <span key={w}>{w}</span>)}
           </div>
-          <div className="grid flex-1 grid-cols-[repeat(7,minmax(0,1fr))] pt-1" style={{ gridTemplateRows: `repeat(${rows}, minmax(4.5rem, 1fr))` }}>
-            {cells.map(({ key, d, out }) => {
-              const hasVisit = byDay.has(key);
-              const hasAppt = apptByDay.has(key);
-              const isToday = key === todayIso;
-              const [cy, cm] = key.split('-').map(Number);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setPicked(key)}
-                  aria-label={`${dayTitle(cy, cm - 1, d)}${hasAppt ? ' — فيه مواعيد' : ''}${hasVisit ? ' — فيه زيارات' : ''}`}
-                  className="m-0.5 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-lg font-bold"
-                >
-                  <span className={`flex h-8 w-8 items-center justify-center rounded-full ${isToday ? 'bg-maroon text-white' : out ? 'text-gray-300' : 'text-navy'}`}>{ar(d)}</span>
-                  <span className="flex min-h-[1.375rem] flex-col items-center justify-start gap-0.5">
-                    {(() => {
-                      // everything the day holds as small marks; 4 or 5 of them go on two lines (3 over 2) so they never get squeezed
-                      const marks = [];
-                      if (hasVisit && (shown.size === 0 || shown.has('done'))) marks.push('done');
-                      for (const k of KIND_ORDER) {
-                        if ((shown.size === 0 || shown.has(k)) && apptByDay.get(key)?.some((a) => a.kind === k && !(k === 'visit' && isDone(a)))) marks.push(k);
-                      }
-                      const perRow = marks.length > 3 ? 3 : marks.length || 1;
-                      const lines = [];
-                      for (let n = 0; n < marks.length; n += perRow) lines.push(marks.slice(n, n + perRow));
-                      return lines.map((line, n) => (
-                        <span key={n} className="flex h-3.5 items-center justify-center gap-1">
-                          {line.map((k) => k === 'done' ? (
-                            <span key={k} className={`flex h-3.5 w-3.5 items-center justify-center rounded-full ${out ? 'bg-gold/15' : 'bg-gold/30'}`}>
-                              <Check data-tick className="h-2.5 w-2.5" strokeWidth={3.5} />
-                            </span>
-                          ) : (
-                            <span key={k} data-dot={k} className={`h-2 w-2 rounded-full ${KINDS[k].dot} ${out ? 'opacity-40' : ''}`} />
-                          ))}
-                        </span>
-                      ));
-                    })()}
-                  </span>
-                </button>
-              );
-            })}
+          <div ref={wrap} className="grid flex-1 overflow-hidden">
+            {renderGrid(next.y, next.m, -100)}
+            {renderGrid(y, m, 0)}
+            {renderGrid(prev.y, prev.m, 100)}
           </div>
         </div>
 
@@ -252,11 +318,13 @@ export default function FollowUp() {
           })}
         </div>
 
-        <section aria-label="ملخص الفترة" className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
-          <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-navy">{custom ? 'ملخص زيارات الفترة المحددة' : `ملخص زيارات ${TABS.find(([k]) => k === kind)[1]}`}</h3>
-          <p className="flex items-baseline gap-1.5"><span data-visited className="text-xl font-bold text-navy">{ar(totals.families)}</span><span className="text-xs text-gray-500">أسرة</span></p>
-          <span className="h-6 w-px bg-gray-200" />
-          <p className="flex items-baseline gap-1.5"><span data-visits className="text-xl font-bold text-navy">{ar(totals.visits)}</span><span className="text-xs text-gray-500">زيارة</span></p>
+        <section aria-label="ملخص الفترة" className={`rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm ${custom ? 'space-y-2' : 'flex items-center gap-3'}`}>
+          <h3 className={`min-w-0 text-sm font-bold text-navy ${custom ? '' : 'flex-1 truncate'}`}>{custom ? 'ملخص زيارات الفترة المحددة' : `ملخص زيارات ${TABS.find(([k]) => k === kind)[1]}`}</h3>
+          <div className="flex items-center gap-3">
+            <p className="flex items-baseline gap-1.5"><span data-visited className="text-xl font-bold text-navy">{ar(totals.families)}</span><span className="text-xs text-gray-500">أسرة</span></p>
+            <span className="h-6 w-px bg-gray-200" />
+            <p className="flex items-baseline gap-1.5"><span data-visits className="text-xl font-bold text-navy">{ar(totals.visits)}</span><span className="text-xs text-gray-500">زيارة</span></p>
+          </div>
         </section>
       </main>
 

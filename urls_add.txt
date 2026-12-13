@@ -1,4 +1,0 @@
-# core/urls.py — add next to the other paths (and `from . import desk_extra` at the top):
-    path('desk/last-updates/', desk_extra.last_updates, name='desk_last_updates'),
-    path('desk/visits-today/', desk_extra.visits_of_day, name='desk_visits_of_day'),
-    path('desk/notify/', desk_extra.notify_family, name='desk_notify_family'),

@@ -48,7 +48,7 @@ export default function PersonModal({ person, family, lookups, onClose, next, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-2 sm:p-6" role="dialog" aria-modal="true">
       <form onSubmit={(e) => { e.preventDefault(); save(false); }} noValidate className="bg-cream rounded-2xl shadow-xl w-full max-w-xl max-h-full flex flex-col">
         <header className="flex items-center justify-between p-4 border-b bg-white rounded-t-2xl">
           <h2 className="text-xl font-extrabold text-navy">تعديل بيانات {person.full_name}</h2>
@@ -58,7 +58,7 @@ export default function PersonModal({ person, family, lookups, onClose, next, on
           <PersonFields get={get} set={set} lookups={lookups} showRelation showContact showCommunion={canCommunion} />
           <ErrorText>{error}</ErrorText>
         </div>
-        <footer className="p-4 border-t bg-white rounded-b-2xl flex gap-3">
+        <footer className="p-4 border-t bg-white rounded-b-2xl flex flex-col-reverse sm:flex-row gap-3">
           {next && (
             <button type="button" disabled={saving} onClick={() => save(true)} className="flex-1 bg-navy text-white text-lg font-bold p-3 rounded-xl flex items-center justify-center gap-2 disabled:opacity-60">
               <Save className="w-5 h-5" /> حفظ وجلب {next.full_name?.split(' ')[0] || 'التالي'}

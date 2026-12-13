@@ -5,7 +5,7 @@ import { timeOf } from '../callApi.js';
 export default function CallTable({ rows, familyName, showCaller = false, showDay = false }) {
   if (rows.length === 0) return <p className="p-6 text-center text-gray-500">لا توجد اتصالات بعد</p>;
   return (
-    <table className="w-full text-right">
+    <div className="overflow-x-auto"><table className="w-full min-w-[34rem] text-right">
       <thead className="bg-gray-100 text-navy">
         <tr>
           <th className="p-3">الوقت</th>
@@ -29,6 +29,6 @@ export default function CallTable({ rows, familyName, showCaller = false, showDa
           );
         })}
       </tbody>
-    </table>
+    </table></div>
   );
 }

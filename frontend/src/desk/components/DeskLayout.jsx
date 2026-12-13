@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Church, Home, Users, ClipboardList, LogOut, Monitor, PanelRightClose, PanelRightOpen, PhoneCall } from 'lucide-react';
+import { Church, Home, Users, ClipboardList, LogOut, PanelRightClose, PanelRightOpen, PhoneCall } from 'lucide-react';
 import { useAuth } from '../../auth.jsx';
 
 const LINKS = [
@@ -10,7 +10,7 @@ const LINKS = [
   { to: '/desk/log', label: 'سجل التحديثات', icon: ClipboardList },
 ];
 
-// Desktop shell: navy sidebar on the right (the page is RTL), the page on the left.
+// Shell: navy sidebar on the right on a computer (the page is RTL); on a phone a top bar + a bottom menu.
 const COLLAPSE_KEY = 'desk_sidebar_collapsed';
 const readCollapsed = () => { try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; } };
 
@@ -20,16 +20,8 @@ export default function DeskLayout() {
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1'); } catch { /* ignore */ } return !c; });
   return (
     <>
-      {/* the call-center pages are made for a computer screen */}
-      <div className="lg:hidden min-h-screen flex flex-col items-center justify-center gap-3 p-8 text-center text-navy">
-        <Monitor className="w-12 h-12" />
-        <p className="text-xl font-bold">هذه الصفحات مخصصة لشاشة الكمبيوتر</p>
-        <p className="text-gray-600">افتحي التطبيق من جهاز بشاشة أكبر.</p>
-        <button type="button" onClick={logout} className="mt-2 text-maroon font-bold">تسجيل الخروج</button>
-      </div>
-
-      <div className="hidden lg:flex min-h-screen">
-        <aside className={`${collapsed ? 'w-[72px]' : 'w-64'} shrink-0 bg-navy text-white flex flex-col sticky top-0 h-screen transition-[width] duration-200`}>
+      <div className="flex min-h-screen pb-20 lg:pb-0">
+        <aside className={`hidden lg:flex ${collapsed ? 'w-[72px]' : 'w-64'} shrink-0 bg-navy text-white flex-col sticky top-0 h-screen transition-[width] duration-200`}>
           <button type="button" onClick={toggle} aria-label={collapsed ? 'إظهار القائمة الجانبية' : 'إخفاء القائمة الجانبية'} aria-expanded={!collapsed} className="m-3 flex h-10 items-center justify-center gap-2 rounded-xl text-white/80 hover:bg-white/10">
             {collapsed ? <PanelRightOpen className="w-6 h-6" /> : <><PanelRightClose className="w-6 h-6" /><span className="text-sm font-bold">إخفاء القائمة</span></>}
           </button>
@@ -58,9 +50,23 @@ export default function DeskLayout() {
             </button>
           </div>
         </aside>
-        <main className="flex-1 min-w-0 p-8 max-w-6xl mx-auto w-full">
-          <Outlet />
-        </main>
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* phone / tablet: a slim top bar; the menu moves to the bottom */}
+          <header className="lg:hidden flex items-center justify-between bg-navy text-white px-4 py-3 border-b-4 border-gold">
+            <span className="flex items-center gap-2 font-bold min-w-0"><Church className="w-6 h-6 text-gold shrink-0" /><span className="truncate">فريق الزيارات الأسرية</span></span>
+            <button type="button" onClick={logout} aria-label="تسجيل الخروج" className="p-2 -m-2"><LogOut className="w-5 h-5" /></button>
+          </header>
+          <main className="flex-1 min-w-0 p-4 md:p-6 lg:p-8 max-w-6xl mx-auto w-full">
+            <Outlet />
+          </main>
+        </div>
+        <nav aria-label="القائمة" className="lg:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-4 bg-white border-t shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
+          {LINKS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-bold ${isActive ? 'text-maroon' : 'text-gray-500'}`}>
+              <Icon className="w-6 h-6" /> {label}
+            </NavLink>
+          ))}
+        </nav>
       </div>
     </>
   );

@@ -51,8 +51,8 @@ export default function DeskVisits() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold text-navy">افتقاد الأسر</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl lg:text-3xl font-extrabold text-navy">افتقاد الأسر</h1>
         <div className="flex items-center gap-3">
           <input type="date" value={date} onChange={(e) => { setDate(e.target.value || todayKey()); setLocal({}); }} aria-label="اليوم" className="rounded-xl border bg-white px-3 py-2 font-bold text-navy" />
           <button type="button" onClick={() => { setLocal({}); list.reload(); }} className="flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 font-bold text-white"><RefreshCw className="w-4 h-4" /> تحديث</button>
@@ -73,9 +73,9 @@ export default function DeskVisits() {
           </h2>
           <ul>
             {g.rows.map((r) => (
-              <li key={r.appointment_id} className="flex items-center gap-4 border-t border-gray-100 p-4 first:border-t-0">
+              <li key={r.appointment_id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-gray-100 p-4 first:border-t-0">
                 <span className="w-20 shrink-0 text-sm font-bold text-maroon">{timeLabel(r.time) || '—'}</span>
-                <p className="flex-1 min-w-0 text-lg font-extrabold text-navy">{r.family_name}</p>
+                <p className="flex-1 min-w-[8rem] text-lg font-extrabold text-navy">{r.family_name}</p>
                 {r.phone
                   ? <a href={`tel:${r.phone}`} className="flex items-center gap-2 rounded-xl border border-gold bg-cream px-4 py-2 font-bold text-maroon" dir="ltr"><Phone className="w-4 h-4" /> {r.phone}</a>
                   : <span className="text-gray-400">لا يوجد رقم</span>}
@@ -84,7 +84,7 @@ export default function DeskVisits() {
                     {RESULT[r.outcome]?.label} {r.outcome_at && <span className="font-normal">· {timeOf(r.outcome_at)}</span>}
                   </span>
                 )}
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2 w-full lg:w-auto">
                   <button type="button" disabled={Boolean(busy)} onClick={() => mark(r, 'informed')} className="flex items-center gap-1.5 rounded-xl bg-green-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><CheckCircle2 className="w-4 h-4" /> تم الإبلاغ</button>
                   <button type="button" disabled={Boolean(busy)} onClick={() => mark(r, 'busy')} className="flex items-center gap-1.5 rounded-xl border-2 border-amber-400 px-3 py-2 text-sm font-bold text-amber-800 disabled:opacity-50"><PhoneMissed className="w-4 h-4" /> مشغول</button>
                   <button type="button" disabled={Boolean(busy)} onClick={() => mark(r, 'no_answer')} className="flex items-center gap-1.5 rounded-xl border-2 border-slate-300 px-3 py-2 text-sm font-bold text-slate-700 disabled:opacity-50"><PhoneOff className="w-4 h-4" /> لا يوجد رد</button>

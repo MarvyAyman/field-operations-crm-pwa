@@ -30,7 +30,7 @@ export default function DeskArea() {
   }, [data, updates.rows, areaId]);
 
   if (loading) return <Loading />;
-  if (!area) return <NotFound back="/desk/families" />;
+  if (!area || area.kind === 'other_church') return <NotFound back="/desk/families" />;
 
   const needle = searchKey(q);
   const shown = needle ? rows.filter((r) => searchKey(`${r.f.family_name} ${r.where} ${r.f.primary_phone ?? ''}`).includes(needle)) : rows;
@@ -38,7 +38,7 @@ export default function DeskArea() {
   return (
     <div className="space-y-6">
       <Link to="/desk/families" className="inline-flex items-center gap-1 text-maroon font-bold"><ChevronRight className="w-5 h-5" /> رجوع للمناطق</Link>
-      <h1 className="text-3xl font-extrabold text-navy">{areaLabel(area)} <span className="text-lg font-bold text-gray-500">({rows.length} أسرة)</span></h1>
+      <h1 className="text-2xl lg:text-3xl font-extrabold text-navy">{areaLabel(area)} <span className="text-lg font-bold text-gray-500">({rows.length} أسرة)</span></h1>
       <label className="flex items-center gap-3 bg-white rounded-2xl shadow-sm p-4">
         <Search className="w-6 h-6 text-gray-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحثي في أسر هذه المنطقة" className="flex-1 text-lg outline-none bg-transparent" />
@@ -48,13 +48,13 @@ export default function DeskArea() {
       <ul className="space-y-2">
         {shown.map(({ f, last, where }) => (
           <li key={f.id}>
-            <Link to={`/desk/family/${f.id}`} state={{ back: `/desk/areas/${areaId}`, backLabel: 'رجوع للمنطقة' }} className="flex items-center gap-4 bg-white rounded-xl shadow-sm p-4 hover:bg-gray-50">
-              <div className="flex-1 min-w-0">
+            <Link to={`/desk/family/${f.id}`} state={{ back: `/desk/areas/${areaId}`, backLabel: 'رجوع للمنطقة' }} className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-white rounded-xl shadow-sm p-4 hover:bg-gray-50">
+              <div className="flex-1 min-w-[10rem]">
                 <p className="font-extrabold text-lg text-navy">{f.family_name}</p>
                 <p className="text-sm text-gray-600">{where || '—'}</p>
               </div>
               <span className="text-gray-500" dir="ltr">{f.primary_phone}</span>
-              <span className={`w-56 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-center text-sm font-bold ${last ? 'bg-green-100 text-green-800' : 'bg-rose-100 text-rose-800'}`}>{last ? `آخر تحديث: ${day(last)}` : 'لم تُحدَّث بعد'}</span>
+              <span className={`sm:w-56 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-center text-sm font-bold ${last ? 'bg-green-100 text-green-800' : 'bg-rose-100 text-rose-800'}`}>{last ? `آخر تحديث: ${day(last)}` : 'لم تُحدَّث بعد'}</span>
               <ChevronLeft className="w-5 h-5 text-gray-400" />
             </Link>
           </li>
