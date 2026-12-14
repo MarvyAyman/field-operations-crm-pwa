@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
       manifest: {
-        name: 'الافتقاد الميداني',
-        short_name: 'افتقاد',
+        name: 'شعبك',
+        short_name: 'شعبك',
         description: 'تطبيق خدمة الافتقاد — يعمل بدون اتصال',
         theme_color: '#243F66',
         background_color: '#F7F5F2',

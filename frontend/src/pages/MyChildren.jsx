@@ -14,6 +14,7 @@ import ConfessorCard from '../confession/ConfessorCard.jsx';
 import RecordSheet from '../confession/RecordSheet.jsx';
 import HistorySheet from '../confession/HistorySheet.jsx';
 import ExportSheet from '../confession/ExportSheet.jsx';
+import ChangePriestSheet from '../confession/ChangePriestSheet.jsx';
 import AddConfessorSheet from '../confession/AddConfessorSheet.jsx';
 import { useAuth } from '../auth.jsx';
 import FilterBar from '../components/FilterBar.jsx';
@@ -110,7 +111,7 @@ export default function MyChildren() {
 
           <ul className="space-y-3">
             {paging.slice(list).map((row) => (
-              <ConfessorCard key={row.id} row={row} range={range} onRecord={(r) => setSheet({ type: 'record', row: r })} onHistory={(r) => setSheet({ type: 'history', row: r })} />
+              <ConfessorCard key={row.id} row={row} range={range} onRecord={(r) => setSheet({ type: 'record', row: r })} onHistory={(r) => setSheet({ type: 'history', row: r })} onEdit={(r) => setSheet({ type: 'priest', row: r })} />
             ))}
           </ul>
 
@@ -119,6 +120,7 @@ export default function MyChildren() {
 
       {sheet?.type === 'export' && <ExportSheet total={list.length} onExport={exportList} onClose={close} />}
       {sheet?.type === 'add' && <AddConfessorSheet data={data} priests={priests} initialPersonId={sheet.personId} onClose={close} />}
+      {sheet?.type === 'priest' && <ChangePriestSheet row={sheet.row} priests={priests} onClose={close} />}
       {sheet?.type === 'record' && <RecordSheet person={sheet.row} priests={priests} canBook onClose={close} />}
       {sheet?.type === 'history' && <HistorySheet person={sheet.row} priestName={priestName} onClose={close} />}
     </div>

@@ -1,10 +1,10 @@
 import { memo } from 'react';
-import { Phone, Plus, ScrollText } from 'lucide-react';
+import { Pencil, Phone, Plus, ScrollText } from 'lucide-react';
 import { PendingBadge } from '../components/ui.jsx';
 import { fmtDate, countIn, NOT_SET } from './confessors.js';
 
 // One confessor of the follow-up list
-function ConfessorCard({ row, range, onRecord, onHistory }) {
+function ConfessorCard({ row, range, onRecord, onHistory, onEdit }) {
   const a = row.address;
   const where = [a.area, a.street, a.house && `مبنى ${a.house}`, a.direction, a.floor && `الدور ${a.floor}`, a.apartment && `شقة ${a.apartment}`].filter(Boolean).join(' › ');
   const count = countIn(row, range);
@@ -16,7 +16,12 @@ function ConfessorCard({ row, range, onRecord, onHistory }) {
             <h3 className="font-extrabold text-navy text-lg">{row.name}</h3>
             {row.pending && <PendingBadge row={{ _pending: true }} />}
           </div>
-          <p className="text-sm text-gray-500">{row.priestName}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm text-gray-500">{row.priestName}</p>
+            <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(row); }} aria-label={`تعديل أب الاعتراف لـ ${row.name}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-navy">
+              <Pencil className="h-4 w-4" />
+            </button>
+          </div>
           <p className="text-sm text-gray-600 mt-1 break-words">{where || 'بدون عنوان'}</p>
           {a.buildingNotes && <p className="text-xs text-gray-500 mt-0.5 break-words">عن العمارة: {a.buildingNotes}</p>}
         </div>

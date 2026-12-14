@@ -1,7 +1,7 @@
 import { useAuth } from './auth.jsx';
 
 // The church's own app name and logo (set per church in the database). Empty = the default ones.
-export const DEFAULT_BRAND = { name: 'الافتقاد الميداني', logo: '/church-visitation-logo.svg' };
+export const DEFAULT_BRAND = { name: 'شعبك', logo: '/church-visitation-logo.svg' };
 const KEY = 'church-brand';
 
 export function brandOf(user) {
