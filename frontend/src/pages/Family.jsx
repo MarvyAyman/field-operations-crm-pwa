@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Plus, Pencil, Phone, Trash2, ClipboardList, Copy, Check, ChevronDown, StickyNote } from 'lucide-react';
+import { backLabel } from '../navTrack.js';
+import { ArrowRight, Plus, Pencil, Phone, Trash2, ClipboardList, Copy, Check, ChevronDown, StickyNote } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { usePick, backToPickSearch, finishPick, MODE_LABEL } from '../pickSession.js';
 import { priestsOf } from '../confession/confessors.js';
@@ -187,6 +188,17 @@ export default function Family() {
           <p className="flex-1 text-sm font-bold">{picking.purpose === 'agenda' ? 'اضغط «اختيار» بجانب الشخص المطلوب للموعد' : `وضع الإضافة إلى ${MODE_LABEL[picking.mode]}: اضغط + بجانب الشخص المطلوب`}</p>
           <button type="button" onClick={() => backToPickSearch(navigate)} className="shrink-0 rounded-lg bg-white/70 px-3 py-1.5 text-sm font-bold">إلغاء</button>
         </div>
+      )}
+      {/* back to the page that opened this one (the list / the appointments), within the thumb's reach, above the bottom bar */}
+      {location.key !== 'default' && !picking && backLabel() && (
+        <button
+          type="button" onClick={() => navigate(-1)} aria-label={`رجوع إلى ${backLabel()}`}
+          className="fixed right-4 z-40 flex h-12 items-center justify-center gap-1.5 rounded-full pe-4 ps-3 font-bold bg-navy/90 text-white shadow-lg ring-1 ring-white/30 backdrop-blur active:scale-95"
+          style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+        >
+          <ArrowRight className="h-5 w-5" />
+          <span className="text-sm">{backLabel()}</span>
+        </button>
       )}
       <div className="p-4 space-y-6">
         {family._pending && (

@@ -52,6 +52,8 @@ export default function FollowUp() {
   const location = useLocation();
   const now = new Date();
   const todayIso = iso(now.getFullYear(), now.getMonth(), now.getDate());
+  // leaving to a family: the day stays in this history entry, so coming back (the back button) reopens the day's sheet
+  const remember = () => navigate('.', { replace: true, state: { ...location.state, day: picked } });
   const cameFrom = location.state?.day || null; // after saving an appointment the form sends us back to its day
   const [cursor, setCursor] = useState(() => (cameFrom ? { y: +cameFrom.slice(0, 4), m: +cameFrom.slice(5, 7) - 1 } : { y: now.getFullYear(), m: now.getMonth() }));
   const [picked, setPicked] = useState(cameFrom); // 'YYYY-MM-DD'
@@ -335,7 +337,7 @@ export default function FollowUp() {
               <p className="text-sm font-normal text-gray-500">{apptCount === 0 ? 'لا مواعيد' : apptCount === 1 ? 'موعد واحد' : apptCount === 2 ? 'موعدان' : `${ar(apptCount)} مواعيد`}</p>
             </div>
           }
-          onClose={() => setPicked(null)}
+          onClose={() => { setPicked(null); if (location.state?.day) navigate('.', { replace: true, state: null }); }}
         >
           {(close) => (
             <div className="space-y-3 pb-2">
@@ -373,7 +375,7 @@ export default function FollowUp() {
                         <span className="font-bold text-navy">{timeLabel(a.starts_time) || '—'}</span>
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${pill}`}>{label}</span>
                       </span>
-                      <Link to={to} state={{ from: picked }} onClick={close} className="min-w-0 flex-1 text-right">
+                      <Link to={to} state={{ from: picked }} onClick={() => { remember(); close(); }} className="min-w-0 flex-1 text-right">
                         <span className={`block truncate text-lg font-bold text-navy ${done ? 'line-through decoration-2' : ''}`}>{name}</span>
                         {sub && <span className="block truncate text-sm text-gray-500">{sub}</span>}
                       </Link>
@@ -401,7 +403,7 @@ export default function FollowUp() {
                       const sub = [where(f), lookupLabel(v.status_id), v.notes].filter(Boolean).join(' · ');
                       return (
                         <li key={v.id} data-appt="visit-done" className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                          <Link to={`/family/${v.family_id}`} onClick={close} className="flex items-center gap-3 p-3">
+                          <Link to={`/family/${v.family_id}`} onClick={() => { remember(); close(); }} className="flex items-center gap-3 p-3">
                             <span className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1 whitespace-nowrap border-l border-gray-200 pl-3">
                               <span className="font-bold text-navy">{visitTime(v.created_at) || <Clock className="h-4 w-4 text-gray-400" />}</span>
                               <span className="rounded-full bg-gold/25 px-2.5 py-0.5 text-xs font-bold text-amber-800">مسجلة</span>

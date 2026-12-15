@@ -1,7 +1,9 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { WifiOff } from 'lucide-react';
 import { AuthProvider, useAuth } from './auth.jsx';
 import { useOnline } from './online.js';
+import { trackPath } from './navTrack.js';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import GlobalSearch from './components/GlobalSearch.jsx';
 import BottomNav from './components/BottomNav.jsx';
@@ -89,11 +91,21 @@ function Shell() {
   );
 }
 
+// opening a page starts it at the top, not where the previous page was scrolled to (back / forward keep the browser's own position)
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const type = useNavigationType();
+  trackPath(pathname);   // before the page renders, so its back button already knows where it came from
+  useLayoutEffect(() => { if (type !== 'POP') window.scrollTo(0, 0); }, [pathname, type]);
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <OfflineBanner />
+        <ScrollToTop />
         <UpdatePrompt />
         <Shell />
       </BrowserRouter>
