@@ -35,11 +35,11 @@ export function finishPick(navigate, personId) {
   if (s) navigate(s.returnTo, { state: { picked: { personId, mode: s.mode }, draft: s.draft || null } });
 }
 
-// the search / the family page was cancelled: go back to the «add» sheet that started it (nobody picked yet)
+// the search / the family page was cancelled: go back to the «add» sheet that started it, with the person it already had (if any)
 export function cancelPick(navigate) {
   const s = getPick();
   endPick();
-  if (s && s.purpose === 'sheet') navigate(s.returnTo, { state: { picked: { personId: null, mode: s.mode }, draft: s.draft || null } });
+  if (s && s.purpose === 'sheet') navigate(s.returnTo, { state: { picked: { personId: s.keepPersonId || null, mode: s.mode }, draft: s.draft || null } });
 }
 
 // «إلغاء» on the family page: back to the page that started the mode with its search open again

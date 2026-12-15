@@ -42,7 +42,7 @@ export default function AddCommunionSheet({ data, initialPersonId, onClose }) {
           <>
               <button
                 type="button"
-                onClick={() => { openPickSearch({ mode: 'communion', intent: 'add', purpose: 'sheet', returnTo: '/communion' }); close(); }}
+                onClick={() => { openPickSearch({ mode: 'communion', intent: 'add', purpose: 'sheet', returnTo: '/communion', keepPersonId: picked?.id || null }); close(); }}
                 className="flex w-full items-center gap-2 rounded-lg border bg-white px-3 text-right"
               >
                 <Search className="w-5 h-5 text-gray-400" />
