@@ -52,6 +52,7 @@ export function buildConfessors(data) {
     const address = {
       area: area ? areaLabel(area) : '', street: street?.name || '', house: building?.house_no || '', direction: building?.direction || '',
       floor: family?.floor_no || '', apartment: family?.apartment_no || '', buildingNotes: building?.notes || '',
+      free: family ? '' : (p.extra?.address || ''),
     };
     rows.push({
       id: p.id, person: p, name: p.full_name || '', familyName: family?.family_name || '',
@@ -108,7 +109,7 @@ export function statsOf(rows) {
 
 // ---------------------------------------------------------------- export (Excel .xlsx)
 export const NOT_SET = 'لم يحدد';
-export const addressText = (a) => [a.area, a.street, a.house && `مبنى ${a.house}`, a.direction, a.floor && `الدور ${a.floor}`, a.apartment && `شقة ${a.apartment}`, a.buildingNotes].filter(Boolean).join(' - ');
+export const addressText = (a) => [a.area, a.street, a.house && `مبنى ${a.house}`, a.direction, a.floor && `الدور ${a.floor}`, a.apartment && `شقة ${a.apartment}`, a.buildingNotes, a.free].filter(Boolean).join(' - ');
 
 // Required columns: name, last confession, count in the range. Address and phone are optional.
 export async function downloadXlsx(rows, range, { address = false, phone = false } = {}, filename, yearly = false) {

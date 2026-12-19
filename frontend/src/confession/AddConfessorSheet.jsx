@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet.jsx';
-import PersonFields from '../components/PersonFields.jsx';
+import OutsideConfessorFields from '../components/OutsideConfessorFields.jsx';
 import { Field, ErrorText } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
 import { createRow, updateRow } from '../db';
@@ -83,7 +83,7 @@ export default function AddConfessorSheet({ data, priests, initialPersonId, onCl
             </>
           ) : (
             <>
-              <PersonFields get={get} set={set} lookups={data.lookup_values} showContact />
+              <OutsideConfessorFields get={get} set={set} lookups={data.lookup_values} />
               <ErrorText>{error}</ErrorText>
               <button type="button" disabled={saving} onClick={() => saveNew(close)} className="w-full bg-maroon text-white text-lg font-bold p-3.5 rounded-xl disabled:opacity-60">حفظ المعترف</button>
             </>

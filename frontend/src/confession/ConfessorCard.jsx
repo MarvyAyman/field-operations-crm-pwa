@@ -6,7 +6,7 @@ import { fmtDate, countIn, NOT_SET } from './confessors.js';
 // One confessor of the follow-up list
 function ConfessorCard({ row, range, onRecord, onHistory, onEdit }) {
   const a = row.address;
-  const where = [a.area, a.street, a.house && `مبنى ${a.house}`, a.direction, a.floor && `الدور ${a.floor}`, a.apartment && `شقة ${a.apartment}`].filter(Boolean).join(' › ');
+  const where = a.free || [a.area, a.street, a.house && `مبنى ${a.house}`, a.direction, a.floor && `الدور ${a.floor}`, a.apartment && `شقة ${a.apartment}`].filter(Boolean).join(' › ');
   const count = countIn(row, range);
   return (
     <li className="bg-white rounded-2xl shadow-sm border border-gold/20 p-4 space-y-3 cursor-pointer" onClick={() => onHistory(row)}>

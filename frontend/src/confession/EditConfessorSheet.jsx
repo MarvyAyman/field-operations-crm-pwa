@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet.jsx';
 import PersonFields from '../components/PersonFields.jsx';
+import OutsideConfessorFields from '../components/OutsideConfessorFields.jsx';
 import { ErrorText } from '../components/ui.jsx';
 import { useAuth } from '../auth.jsx';
 import { updateRow } from '../db';
@@ -40,7 +41,9 @@ export default function EditConfessorSheet({ row, data, priests, onClose }) {
     <BottomSheet title="تعديل بيانات المعترف" onClose={onClose}>
       {(close) => (
         <div className="space-y-4 pb-2">
-          <PersonFields get={get} set={set} lookups={data.lookup_values} showContact />
+          {person.family_id
+            ? <PersonFields get={get} set={set} lookups={data.lookup_values} showContact />
+            : <OutsideConfessorFields get={get} set={set} lookups={data.lookup_values} />}
           {outside && (
             <div className="flex gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               <AlertTriangle className="h-5 w-5 shrink-0" />
