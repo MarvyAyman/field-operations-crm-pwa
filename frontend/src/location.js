@@ -14,16 +14,47 @@ export const mapsLink = (lat, lng) => `${MAPS_PREFIX}${lat},${lng}`;
 // Keep a link the servant typed by hand; only (re)generate our own
 export const isAutoMapsLink = (url) => !url || url.startsWith(MAPS_PREFIX);
 
+// Phone GPS needs time: the first fix is usually 20-50 m off and tightens to a few metres over 10-30 seconds
+// outdoors. So instead of taking the first reading, listen for a while and keep the best one.
+export const TARGET_ACCURACY_M = 5;   // stop as soon as a reading is this good
+
 // Asks the browser for the position. The browser itself shows the "allow location?" prompt.
-export function getPosition() {
+//   maxMs      the longest to listen (it stops earlier once a reading reaches `target`)
+//   onProgress called with the best accuracy so far (metres), to show «جاري تحسين الدقة»
+// Resolves like getCurrentPosition: { coords: { latitude, longitude, accuracy } } of the BEST reading.
+export function getPosition({ maxMs = 12000, target = TARGET_ACCURACY_M, onProgress } = {}) {
   return new Promise((resolve, reject) => {
     if (!window.isSecureContext) return reject({ code: 'INSECURE' });
     if (!navigator.geolocation) return reject({ code: 'UNSUPPORTED' });
-    return navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true, // use GPS, not just Wi-Fi / mobile towers
-      timeout: 20000,
-      maximumAge: 0,            // never reuse an old position
-    });
+    let best = null;
+    let lastError = null;
+    let watchId = null;
+    let timer = null;
+    const finish = () => {
+      clearTimeout(timer);
+      if (watchId != null) navigator.geolocation.clearWatch(watchId);
+      if (best) resolve({ coords: best }); else reject(lastError || { code: 3 });
+    };
+    watchId = navigator.geolocation.watchPosition(
+      ({ coords }) => {
+        if (!Number.isFinite(coords.accuracy)) return;
+        if (!best || coords.accuracy < best.accuracy) {
+          best = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+          onProgress?.(Math.round(best.accuracy));
+        }
+        if (best.accuracy <= target) finish();
+      },
+      (err) => {
+        lastError = err;
+        if (err.code === 1) finish();   // permission denied: nothing to wait for
+      },
+      {
+        enableHighAccuracy: true, // use GPS, not just Wi-Fi / mobile towers
+        timeout: 20000,
+        maximumAge: 0,            // never reuse an old position
+      },
+    );
+    timer = setTimeout(finish, maxMs);
   });
 }
 
@@ -68,14 +99,14 @@ export function distanceMeters(lat1, lng1, lat2, lng2) {
 
 // Should this reading become the building's saved position?
 //  - the building has none  -> yes (even a rough one is better than nothing; a better one replaces it later)
-//  - it has one             -> only a clearly better reading (30% tighter and at least 10 m better),
+//  - it has one             -> only a clearly better reading (30% tighter and at least 3 m better),
 //                              and never one that jumps far away from the saved one (probably not on site)
 //  - `neighbours`: other buildings of the same street that have a position (to reject readings taken far from the street)
 export function shouldSavePosition(building, reading, neighbours = []) {
   if (!reading || !Number.isFinite(reading.lat) || !Number.isFinite(reading.lng) || !Number.isFinite(reading.accuracy)) return false;
   if (hasLocation(building)) {
     const old = Number.isFinite(building.location_accuracy) ? building.location_accuracy : WEAK_ACCURACY_M;
-    const better = reading.accuracy < old * 0.7 && old - reading.accuracy >= 10;
+    const better = reading.accuracy < old * 0.7 && old - reading.accuracy >= 3;
     const jump = distanceMeters(building.lat, building.lng, reading.lat, reading.lng);
     return better && jump <= old + reading.accuracy + 150;
   }

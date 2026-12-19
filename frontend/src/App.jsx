@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { WifiOff } from 'lucide-react';
 import { AuthProvider, useAuth } from './auth.jsx';
 import { useOnline } from './online.js';
@@ -100,15 +100,23 @@ function ScrollToTop() {
   return null;
 }
 
+// the app's pages are the <Routes> inside Shell; the data router (instead of <BrowserRouter>) is what lets a form ask before leaving
+function Root() {
+  return (
+    <>
+      <OfflineBanner />
+      <ScrollToTop />
+      <UpdatePrompt />
+      <Shell />
+    </>
+  );
+}
+const router = createBrowserRouter([{ path: '*', element: <Root /> }]);
+
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <OfflineBanner />
-        <ScrollToTop />
-        <UpdatePrompt />
-        <Shell />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </AuthProvider>
   );
 }

@@ -8,6 +8,7 @@ import { useTables, buildingLabel, lastVisitByFamily, placeCrumbs } from '../dat
 import { PageHeader, ListLink, Loading, NotFound, PendingBadge, TickBox, SelectToggle } from '../components/ui.jsx';
 import SelectionBar from '../components/SelectionBar.jsx';
 import MoveSheet from '../components/MoveSheet.jsx';
+import { hasLocation, mapsLink } from '../location.js';
 import { useSelection, arNum } from '../useSelection.js';
 
 // Families living in one building
@@ -78,15 +79,14 @@ export default function Building() {
           >
             <Pencil className="w-5 h-5" /> تعديل المبنى
           </Link>
-          {building.maps_url && (
+          {(hasLocation(building) || building.maps_url) && (
             <a
-              href={building.maps_url}
+              href={hasLocation(building) ? mapsLink(building.lat, building.lng) : building.maps_url}
               target="_blank"
               rel="noreferrer"
-              className="bg-white text-navy font-bold p-4 rounded-xl flex items-center justify-center shadow-sm"
-              aria-label="الخريطة"
+              className="bg-white text-navy font-bold p-4 rounded-xl flex items-center justify-center gap-2 shadow-sm"
             >
-              <MapPin className="w-5 h-5" />
+              <MapPin className="w-5 h-5" /> فتح الخريطة
             </a>
           )}
         </div>}

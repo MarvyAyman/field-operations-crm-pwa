@@ -1,3 +1,4 @@
+import BuildingLocation from '../components/BuildingLocation.jsx';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Save } from 'lucide-react';
@@ -149,6 +150,7 @@ export default function BuildingForm() {
         <Field label="الاتجاه / وصف مختصر">
           <input type="text" value={get('direction')} onChange={set('direction')} className={inputClass} placeholder="مثال: بجوار الصيدلية" />
         </Field>
+        {editing && original && <BuildingLocation building={original} />}
         <Field label="رابط الخريطة">
           <input type="url" dir="ltr" value={get('maps_url')} onChange={set('maps_url')} className={inputClass} placeholder="https://maps.google.com/..." />
         </Field>

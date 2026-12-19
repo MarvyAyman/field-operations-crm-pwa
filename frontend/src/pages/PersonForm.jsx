@@ -5,6 +5,8 @@ import { useAuth } from '../auth.jsx';
 import { createRow, updateRow, deleteRow } from '../db';
 import { useTables, newId, today, diffPatch, nextPersonNo, personFieldsFromForm, personFormDefault } from '../data.js';
 import { PageHeader, ErrorText, Loading, NotFound } from '../components/ui.jsx';
+import { useLeaveGuard } from '../useLeaveGuard.js';
+import LeaveDialog from '../components/LeaveDialog.jsx';
 import PersonFields from '../components/PersonFields.jsx';
 import { activeMemberOf, applyCommunionTick } from '../communion/membership.js';
 
@@ -26,6 +28,7 @@ export default function PersonForm() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const nameRef = useRef(null);
+  const guard = useLeaveGuard(Object.keys(edits).length > 0);   // typed but not saved asks before leaving
 
   const canCommunion = user?.role !== 'caller';   // the call-center role does not get this data
   const isListed = Boolean(activeMemberOf(data.communion_members, personId));
@@ -53,6 +56,7 @@ export default function PersonForm() {
 
     // "save and close" with an empty form just closes (nothing to save)
     if (!fields.full_name && after === 'close' && !editing && Object.keys(edits).every((k) => !String(edits[k] ?? '').trim())) {
+      guard.allow();
       navigate(back, { replace: true, state: backState });
       return;
     }
@@ -89,6 +93,7 @@ export default function PersonForm() {
         nameRef.current?.focus();
         return;
       }
+      guard.allow();
       navigate(back, { replace: true, state: backState });
     } catch (err) {
       console.error(err);
@@ -103,11 +108,13 @@ export default function PersonForm() {
     if (!window.confirm(`حذف ${original.full_name}؟`)) return;
     await deleteRow('people', personId);
     runSync();
+    guard.allow();
     navigate(back, { replace: true, state: backState });
   };
 
   return (
     <div className="pb-20">
+      <LeaveDialog guard={guard} onSave={() => save('close')} saveLabel={editing ? 'حفظ التعديل' : 'حفظ الفرد'} />
       <PageHeader title={editing ? 'تعديل فرد' : 'إضافة فرد'} subtitle={family.family_name} back={back} backState={backState} />
 
       <form className="p-4 space-y-4" onSubmit={handleSave} noValidate>

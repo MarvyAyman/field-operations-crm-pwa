@@ -47,7 +47,10 @@ export function useLocationCapture(building) {
 
     let coords;
     try {
-      ({ coords } = await getPosition());
+      ({ coords } = await getPosition({
+        maxMs: 30000,
+        onProgress: (acc) => setStatus({ kind: 'working', text: `جاري تحسين الدقة... الحالية ±${acc} متر. ابقَ في مكان مفتوح حتى تصل إلى ٥ أمتار (حتى ٣٠ ثانية).` }),
+      }));
     } catch (err) {
       setStatus({ kind: 'error', text: locationErrorMessage(err) });
       return;

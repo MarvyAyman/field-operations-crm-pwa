@@ -5,7 +5,7 @@ import { Field } from './ui.jsx';
 // The person questions, shared by "head of the family" (add-family form) and "family member" (person form).
 //   get(key) / set(key) -> read / change a field.   lookups = all lookup_values.
 //   nameLabel : label of the name field.   showRelation : members only (the head is the head).
-export default function PersonFields({ get, set, lookups, nameLabel = 'الاسم *', namePlaceholder, showRelation = false, showContact = false, showCommunion = false, nameRef }) {
+export default function PersonFields({ get, set, lookups, nameLabel = 'الاسم *', namePlaceholder, showRelation = false, showContact = false, showCommunion = false, showGender = true, showNotes = true, notesLabel = 'ملاحظات', nameRef }) {
   const gender = get('gender');
   const relations = lookupsFor(lookups, LOOKUP.relation);
   const statuses = lookupsFor(lookups, LOOKUP.personStatus);
@@ -27,13 +27,15 @@ export default function PersonFields({ get, set, lookups, nameLabel = 'الاس�
         <input ref={nameRef} type="text" value={get('full_name')} onChange={set('full_name')} className={inputClass} placeholder={namePlaceholder} />
       </Field>
 
-      <Field label="النوع">
-        <select value={gender} onChange={set('gender')} className={inputClass}>
-          <option value="">—</option>
-          <option value="male">ذكر</option>
-          <option value="female">أنثى</option>
-        </select>
-      </Field>
+      {showGender && (
+        <Field label="النوع">
+          <select value={gender} onChange={set('gender')} className={inputClass}>
+            <option value="">—</option>
+            <option value="male">ذكر</option>
+            <option value="female">أنثى</option>
+          </select>
+        </Field>
+      )}
 
       {showRelation && (
         <>
@@ -108,9 +110,11 @@ export default function PersonFields({ get, set, lookups, nameLabel = 'الاس�
           <Field label="موبايل آخر">
             <input type="tel" inputMode="tel" dir="ltr" value={get('phone2')} onChange={set('phone2')} className={inputClass} />
           </Field>
-          <Field label="ملاحظات">
-            <textarea rows={3} value={get('notes')} onChange={set('notes')} className={inputClass} />
-          </Field>
+          {showNotes && (
+            <Field label={notesLabel}>
+              <textarea rows={3} value={get('notes')} onChange={set('notes')} className={inputClass} />
+            </Field>
+          )}
         </>
       )}
     </>

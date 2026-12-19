@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Check, X, Clock, Plus, Pencil, CalendarRange } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, X, Clock, Plus, Pencil, CalendarRange, Trash2 } from 'lucide-react';
 import TabHeader, { AddButton } from '../components/TabHeader.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { useAuth } from '../auth.jsx';
 import { useTables, addressLookup } from '../data.js';
-import { updateRow } from '../db';
+import { SelectToggle, TickBox } from '../components/ui.jsx';
+import { deleteRow, updateRow } from '../db';
 import RecordSheet from '../confession/RecordSheet.jsx';
 import { KINDS, KIND_ORDER, PERSON_KINDS, groupByDay, timeLabel } from '../agenda/appointments.js';
 import { priestsOf } from '../confession/confessors.js';
@@ -57,6 +58,9 @@ export default function FollowUp() {
   const cameFrom = location.state?.day || null; // after saving an appointment the form sends us back to its day
   const [cursor, setCursor] = useState(() => (cameFrom ? { y: +cameFrom.slice(0, 4), m: +cameFrom.slice(5, 7) - 1 } : { y: now.getFullYear(), m: now.getMonth() }));
   const [picked, setPicked] = useState(cameFrom); // 'YYYY-MM-DD'
+  const [selecting, setSelecting] = useState(false);   // the day sheet's «تحديد» mode: tick several appointments and delete them together
+  const [sel, setSel] = useState(() => new Set());
+  const [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState('all');   // all / visit / meeting / communion
   const [recording, setRecording] = useState(null); // the communion / confession appointment being recorded
   const [shown, setShown] = useState(() => new Set()); // calendar filter (several can be on); none on = show everything
@@ -213,6 +217,15 @@ export default function FollowUp() {
   const pickedAppts = dayAppts.filter((a) => f === 'all' || a.kind === f);
   const pickedVisits = f === 'all' || f === 'done' ? dayVisits : [];
   const addUrl = (day) => `/agenda/new?date=${day}${KIND_ORDER.includes(f) ? `&kind=${f}` : ''}`;
+  const toggleSel = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const selectedIds = pickedAppts.filter((a) => sel.has(a.id)).map((a) => a.id);   // only what the current tab shows
+  const deleteSelected = async () => {
+    if (!window.confirm(`حذف ${ar(selectedIds.length)} من المواعيد؟`)) return;
+    setDeleting(true);
+    for (const id of selectedIds) await deleteRow('appointments', id);
+    runSync();
+    setDeleting(false); setSelecting(false); setSel(new Set());
+  };
   const markDone = (a, done) => updateRow('appointments', a.id, { status: done ? 'done' : 'planned', done_at: done ? new Date().toISOString() : null }).then(() => runSync());
   const apptCount = dayAppts.length + dayVisits.length;
   const [py, pm, pd] = picked ? picked.split('-').map(Number) : [];
@@ -337,7 +350,7 @@ export default function FollowUp() {
               <p className="text-sm font-normal text-gray-500">{apptCount === 0 ? 'لا مواعيد' : apptCount === 1 ? 'موعد واحد' : apptCount === 2 ? 'موعدان' : `${ar(apptCount)} مواعيد`}</p>
             </div>
           }
-          onClose={() => { setPicked(null); if (location.state?.day) navigate('.', { replace: true, state: null }); }}
+          onClose={() => { setPicked(null); setSelecting(false); setSel(new Set()); if (location.state?.day) navigate('.', { replace: true, state: null }); }}
         >
           {(close) => (
             <div className="space-y-3 pb-2">
@@ -356,6 +369,20 @@ export default function FollowUp() {
                 <p className="py-6 text-center text-gray-500">لا توجد مواعيد في هذا اليوم</p>
               )}
 
+              {pickedAppts.length > 0 && (
+                <div className="flex items-center justify-between gap-2">
+                  <SelectToggle on={selecting} label="تحديد للحذف" onClick={() => { setSelecting((s) => !s); setSel(new Set()); }} />
+                  {selecting && (
+                    <button
+                      type="button" onClick={() => setSel(selectedIds.length === pickedAppts.length ? new Set() : new Set(pickedAppts.map((a) => a.id)))}
+                      className="text-sm font-bold text-maroon"
+                    >
+                      {selectedIds.length === pickedAppts.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
+                    </button>
+                  )}
+                </div>
+              )}
+
               <ul className="space-y-3">
                 {pickedAppts.map((a) => {
                   const done = isDone(a);
@@ -370,17 +397,29 @@ export default function FollowUp() {
                     if (done) { if (a.status === 'done') markDone(a, false); } else if (PERSON_KINDS.includes(a.kind) && a.person_id) setRecording(a); else markDone(a, true);
                   };
                   return (
-                    <li key={a.id} data-appt={a.kind} className={`flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm `}>
+                    <li key={a.id} data-appt={a.kind} className={`flex items-center gap-3 rounded-2xl border p-3 shadow-sm ${selecting && sel.has(a.id) ? 'border-maroon bg-maroon/5' : 'border-gray-200 bg-white'}`}>
+                      {selecting && (
+                        <button type="button" role="checkbox" aria-checked={sel.has(a.id)} aria-label={`تحديد ${name}`} onClick={() => toggleSel(a.id)} className="shrink-0">
+                          <TickBox checked={sel.has(a.id)} />
+                        </button>
+                      )}
                       <span className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1 whitespace-nowrap border-l border-gray-200 pl-3">
                         <span className="font-bold text-navy">{timeLabel(a.starts_time) || '—'}</span>
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${pill}`}>{label}</span>
                       </span>
-                      <Link to={to} state={{ from: picked }} onClick={() => { remember(); close(); }} className="min-w-0 flex-1 text-right">
-                        <span className={`block truncate text-lg font-bold text-navy ${done ? 'line-through decoration-2' : ''}`}>{name}</span>
-                        {sub && <span className="block truncate text-sm text-gray-500">{sub}</span>}
-                      </Link>
-                      <Link to={`/agenda/${a.id}`} state={{ from: picked }} onClick={close} aria-label="تعديل الموعد" className="shrink-0 p-1.5 text-gray-400"><Pencil className="h-4 w-4" /></Link>
-                      {a.kind !== 'visit' && (
+                      {selecting ? (
+                        <button type="button" onClick={() => toggleSel(a.id)} className="min-w-0 flex-1 text-right">
+                          <span className="block truncate text-lg font-bold text-navy">{name}</span>
+                          {sub && <span className="block truncate text-sm text-gray-500">{sub}</span>}
+                        </button>
+                      ) : (
+                        <Link to={to} state={{ from: picked }} onClick={() => { remember(); close(); }} className="min-w-0 flex-1 text-right">
+                          <span className={`block truncate text-lg font-bold text-navy ${done ? 'line-through decoration-2' : ''}`}>{name}</span>
+                          {sub && <span className="block truncate text-sm text-gray-500">{sub}</span>}
+                        </Link>
+                      )}
+                      {!selecting && <Link to={`/agenda/${a.id}`} state={{ from: picked }} onClick={close} aria-label="تعديل الموعد" className="shrink-0 p-1.5 text-gray-400"><Pencil className="h-4 w-4" /></Link>}
+                      {!selecting && a.kind !== 'visit' && (
                         <button
                           type="button" onClick={onTick} data-tick-appt
                           aria-label={done ? 'تمّ' : a.kind === 'communion' ? 'تسجيل مناولة' : a.kind === 'confession' ? 'تسجيل اعتراف' : 'تعليم كمُنجز'}
@@ -420,9 +459,18 @@ export default function FollowUp() {
                 </section>
               )}
 
-              <Link to={addUrl(picked)} state={{ from: picked }} onClick={close} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-maroon bg-white p-3.5 font-bold text-maroon">
-                <Plus className="h-5 w-5" />إضافة موعد
-              </Link>
+              {selecting ? (
+                <button
+                  type="button" disabled={selectedIds.length === 0 || deleting} onClick={deleteSelected}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-700 p-3.5 font-bold text-white disabled:bg-gray-300"
+                >
+                  <Trash2 className="h-5 w-5" />{selectedIds.length ? `حذف (${ar(selectedIds.length)})` : 'اختر المواعيد للحذف'}
+                </button>
+              ) : (
+                <Link to={addUrl(picked)} state={{ from: picked }} onClick={close} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-maroon bg-white p-3.5 font-bold text-maroon">
+                  <Plus className="h-5 w-5" />إضافة موعد
+                </Link>
+              )}
             </div>
           )}
         </BottomSheet>

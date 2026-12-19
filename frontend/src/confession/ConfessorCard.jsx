@@ -18,7 +18,7 @@ function ConfessorCard({ row, range, onRecord, onHistory, onEdit }) {
           </div>
           <div className="flex items-center gap-1.5">
             <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(row); }} className="text-sm text-gray-500">{row.priestName}</button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(row); }} aria-label={`تعديل أب الاعتراف لـ ${row.name}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-navy">
+            <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(row); }} aria-label={`تعديل بيانات ${row.name}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-navy">
               <Pencil className="h-4 w-4" />
             </button>
           </div>

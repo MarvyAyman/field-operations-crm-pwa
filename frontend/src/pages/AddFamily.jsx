@@ -8,6 +8,8 @@ import {
   lookupsFor, lookupLabel, nextPersonNo, personFieldsFromForm, LOOKUP,
 } from '../data.js';
 import { PageHeader, Field, ErrorText, Loading, NotFound } from '../components/ui.jsx';
+import { useLeaveGuard } from '../useLeaveGuard.js';
+import LeaveDialog from '../components/LeaveDialog.jsx';
 import PersonFields from '../components/PersonFields.jsx';
 import SearchSelect from '../components/SearchSelect.jsx';
 import { getPosition, locationErrorMessage, hasLocation, mapsLink, isAutoMapsLink, WEAK_ACCURACY_M } from '../location.js';
@@ -64,6 +66,7 @@ export default function AddFamily() {
   const [saving, setSaving] = useState(false);
   const [loc, setLoc] = useState(null);          // position found now: { lat, lng, accuracy }
   const [locStatus, setLocStatus] = useState(null); // { kind: 'working'|'success'|'warning'|'error', text }
+  const guard = useLeaveGuard(!editing && (Object.keys(edits).length > 0 || Boolean(loc)));   // a new family typed but not saved asks before leaving
 
   const byId = (rows, id) => rows.find((r) => r.id === id);
 
@@ -212,13 +215,14 @@ export default function AddFamily() {
       floor_no: get('floor_no').trim() || null,
       apartment_no: get('apartment_no').trim() || null,
       contract_type_id: get('contract_type_id') || null,
-      primary_phone: toAsciiDigits(get('primary_phone').trim()) || null,
-      landline: toAsciiDigits(get('landline').trim()) || null,
-      last_visit_on: get('last_visit_on') || null,
-      notes: get('notes').trim() || null,
+      // a new family has no separate contact section: the head's own phones are the family's phones
+      primary_phone: toAsciiDigits(get(editing ? 'primary_phone' : 'phone').trim()) || null,
+      landline: editing ? toAsciiDigits(get('landline').trim()) || null : null,
+      last_visit_on: editing ? get('last_visit_on') || null : null,
+      notes: editing ? get('notes').trim() || null : null,   // a new family's note is the head's own note (saved on him, below)
       moved,
     };
-    const otherPhone = toAsciiDigits(get('other_phone').trim());
+    const otherPhone = toAsciiDigits(get(editing ? 'other_phone' : 'phone2').trim());
     const internalNote = get('internal_note').trim();
 
     if (!fields.family_name) return setError('اكتب اسم رب الأسرة');
@@ -331,6 +335,7 @@ export default function AddFamily() {
       }
 
       runSync(); // sent now if online, otherwise when the connection returns
+      guard.allow();
       navigate(after === 'members' ? `/family/${id}/person/add?new=1` : `/family/${id}`, { replace: true, state: after === 'members' ? undefined : backState });
     } catch (err) {
       console.error(err);
@@ -345,11 +350,12 @@ export default function AddFamily() {
   const secondaryBtn = 'w-full bg-white text-maroon border-2 border-maroon text-lg font-bold p-4 rounded-xl flex items-center justify-center gap-2 disabled:opacity-60';
 
   // PersonFields edits "full_name": for the head that is the family name
-  const headGet = (k) => (k === 'full_name' ? get('family_name') : ['phone', 'phone2', 'notes'].includes(k) ? undefined : get(k)); // family phones/notes have their own fields above
+  const headGet = (k) => (k === 'full_name' ? get('family_name') : editing && ['phone', 'phone2', 'notes'].includes(k) ? undefined : get(k)); // when editing, family phones/notes have their own fields below
   const headSet = (k) => (k === 'full_name' ? set('family_name') : set(k));
 
   return (
     <div className="pb-20">
+      <LeaveDialog guard={guard} onSave={() => save('close')} saveLabel="حفظ الأسرة" />
       <PageHeader title={editing ? 'تعديل بيانات الأسرة' : 'إضافة أسرة جديدة'} back={back} backState={backState} />
 
       <form className="p-4 space-y-6" onSubmit={submit} noValidate>
@@ -480,36 +486,13 @@ export default function AddFamily() {
               lookups={data.lookup_values}
               nameLabel="اسم رب الأسرة *"
               namePlaceholder="اكتب اسم رب الأسرة"
+              showContact
+              showGender={false}   // hidden for now
+              notesLabel="ملاحظات بخصوص رب الأسرة"
             />
           )}
         </Section>
         )}
-
-        {/* ================= التواصل والبيانات الإدارية ================= */}
-        <Section title="التواصل والبيانات الإدارية">
-          <Field label="رقم الموبايل">
-            <input type="tel" inputMode="tel" dir="ltr" value={get('primary_phone')} onChange={set('primary_phone')} className={inputClass} placeholder="01xxxxxxxxx" />
-          </Field>
-          <Field label="موبايل آخر">
-            <input type="tel" inputMode="tel" dir="ltr" value={get('other_phone')} onChange={set('other_phone')} className={inputClass} />
-          </Field>
-          <Field label="تليفون أرضي">
-            <input type="tel" inputMode="tel" dir="ltr" value={get('landline')} onChange={set('landline')} className={inputClass} />
-          </Field>
-          <Field label="تاريخ آخر زيارة">
-            <input type="date" value={get('last_visit_on')} onChange={set('last_visit_on')} className={inputClass} />
-          </Field>
-        </Section>
-
-        {/* ================= ملاحظات ================= */}
-        <Section title="ملاحظات">
-          <Field label="ملاحظات بخصوص الأسرة">
-            <textarea rows={3} value={get('notes')} onChange={set('notes')} className={inputClass} />
-          </Field>
-          <Field label="ملاحظات على الورق القديم (داخلية)">
-            <textarea rows={3} value={get('internal_note')} onChange={set('internal_note')} className={inputClass} />
-          </Field>
-        </Section>
 
         <ErrorText>{error}</ErrorText>
 

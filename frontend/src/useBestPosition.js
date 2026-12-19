@@ -24,7 +24,7 @@ export function useBestPosition(enabled) {
           best.current = { lat: Number(coords.latitude.toFixed(6)), lng: Number(coords.longitude.toFixed(6)), accuracy };
           setInfo({ phase: 'searching', accuracy, reading: best.current });
         }
-        if (accuracy <= 15) { setInfo({ phase: 'good', accuracy, reading: best.current }); stop(); } // as good as a phone gets: stop draining the battery
+        if (accuracy <= 5) { setInfo({ phase: 'good', accuracy, reading: best.current }); stop(); } // a few metres is as good as a phone gets: stop draining the battery
       },
       (err) => { setInfo((cur) => (cur.accuracy != null ? cur : { phase: err.code === 1 ? 'denied' : 'unavailable', accuracy: null })); },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
