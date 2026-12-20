@@ -31,6 +31,9 @@ export function buildConfessors(data) {
   const buildings = new Map(data.buildings.map((b) => [b.id, b]));
   const streets = new Map(data.streets.map((s) => [s.id, s]));
   const areas = new Map(data.areas.map((a) => [a.id, a]));
+  // the family's number belongs to the head only: another member must never show it as his own
+  const lookupById = new Map(data.lookup_values.map((l) => [l.id, l]));
+  const isHead = (p) => lookupById.get(p.relation_id)?.label === 'رب الأسرة' || String(p.person_no).trim() === '1';
 
   const eventsOf = new Map();
   for (const e of data.person_events) {
@@ -48,7 +51,7 @@ export function buildConfessors(data) {
     const street = streets.get(building?.street_id);
     const area = areas.get(street?.area_id);
     const events = (eventsOf.get(p.id) || []).sort((a, b) => b.event_on.localeCompare(a.event_on));
-    const phone = personPhones(p)[0] || family?.primary_phone || '';
+    const phone = personPhones(p)[0] || (family && isHead(p) ? family.primary_phone : '') || '';
     const address = {
       area: area ? areaLabel(area) : '', street: street?.name || '', house: building?.house_no || '', direction: building?.direction || '',
       floor: family?.floor_no || '', apartment: family?.apartment_no || '', buildingNotes: building?.notes || '',

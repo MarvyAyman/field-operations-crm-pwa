@@ -3,7 +3,6 @@ import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useLocati
 import { WifiOff } from 'lucide-react';
 import { AuthProvider, useAuth } from './auth.jsx';
 import { useOnline } from './online.js';
-import { trackPath } from './navTrack.js';
 import UpdatePrompt from './components/UpdatePrompt.jsx';
 import GlobalSearch from './components/GlobalSearch.jsx';
 import BottomNav from './components/BottomNav.jsx';
@@ -95,7 +94,6 @@ function Shell() {
 function ScrollToTop() {
   const { pathname } = useLocation();
   const type = useNavigationType();
-  trackPath(pathname);   // before the page renders, so its back button already knows where it came from
   useLayoutEffect(() => { if (type !== 'POP') window.scrollTo(0, 0); }, [pathname, type]);
   return null;
 }

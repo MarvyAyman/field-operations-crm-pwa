@@ -15,7 +15,12 @@ export default function EditConfessorSheet({ row, data, priests, onClose }) {
   const [edits, setEdits] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const get = (key) => (key in edits ? edits[key] : personFormDefault(person, key));
+  // the card shows the family's number when the person has none of his own: show it in the form too
+  const get = (key) => {
+    if (key in edits) return edits[key];
+    const v = personFormDefault(person, key);
+    return key === 'phone' && !v && !personFormDefault(person, 'phone2') ? (row.phone || '') : v;
+  };
   const set = (key) => (e) => { setError(''); setEdits((prev) => ({ ...prev, [key]: e.target.value })); };
 
   const save = async (close) => {

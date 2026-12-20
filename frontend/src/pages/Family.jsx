@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { backLabel } from '../navTrack.js';
 import { ArrowRight, Plus, Pencil, Phone, Trash2, ClipboardList, Copy, Check, ChevronDown, StickyNote } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { usePick, backToPickSearch, finishPick, MODE_LABEL } from '../pickSession.js';
@@ -190,14 +189,14 @@ export default function Family() {
         </div>
       )}
       {/* back to the page that opened this one (the list / the appointments), within the thumb's reach, above the bottom bar */}
-      {location.key !== 'default' && !picking && backLabel() && (
+      {location.key !== 'default' && !picking && location.state?.backBtn && (
         <button
-          type="button" onClick={() => navigate(-1)} aria-label={`رجوع إلى ${backLabel()}`}
+          type="button" onClick={() => navigate(-1)} aria-label={`رجوع إلى ${location.state.backBtn}`}
           className="fixed right-4 z-40 flex h-12 items-center justify-center gap-1.5 rounded-full pe-4 ps-3 font-bold bg-navy/90 text-white shadow-lg ring-1 ring-white/30 backdrop-blur active:scale-95"
           style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
         >
           <ArrowRight className="h-5 w-5" />
-          <span className="text-sm">{backLabel()}</span>
+          <span className="text-sm">{location.state.backBtn}</span>
         </button>
       )}
       <div className="p-4 space-y-6">

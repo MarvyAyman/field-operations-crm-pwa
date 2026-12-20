@@ -413,7 +413,7 @@ export default function FollowUp() {
                           {sub && <span className="block truncate text-sm text-gray-500">{sub}</span>}
                         </button>
                       ) : (
-                        <Link to={to} state={{ from: picked }} onClick={() => { remember(); close(); }} className="min-w-0 flex-1 text-right">
+                        <Link to={to} state={{ from: picked, backBtn: a.kind !== 'meeting' ? 'مواعيدي' : undefined }} onClick={() => { remember(); close(); }} className="min-w-0 flex-1 text-right">
                           <span className={`block truncate text-lg font-bold text-navy ${done ? 'line-through decoration-2' : ''}`}>{name}</span>
                           {sub && <span className="block truncate text-sm text-gray-500">{sub}</span>}
                         </Link>
@@ -442,7 +442,7 @@ export default function FollowUp() {
                       const sub = [where(f), lookupLabel(v.status_id), v.notes].filter(Boolean).join(' · ');
                       return (
                         <li key={v.id} data-appt="visit-done" className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                          <Link to={`/family/${v.family_id}`} onClick={() => { remember(); close(); }} className="flex items-center gap-3 p-3">
+                          <Link to={`/family/${v.family_id}`} state={{ backBtn: 'مواعيدي' }} onClick={() => { remember(); close(); }} className="flex items-center gap-3 p-3">
                             <span className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1 whitespace-nowrap border-l border-gray-200 pl-3">
                               <span className="font-bold text-navy">{visitTime(v.created_at) || <Clock className="h-4 w-4 text-gray-400" />}</span>
                               <span className="rounded-full bg-gold/25 px-2.5 py-0.5 text-xs font-bold text-amber-800">مسجلة</span>

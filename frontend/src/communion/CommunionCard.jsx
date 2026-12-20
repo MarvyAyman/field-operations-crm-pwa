@@ -68,7 +68,7 @@ export default function CommunionCard({ row, me, onRecord, onHistory, onArchive,
         <div className="flex">
         <div className="flex-1 min-w-0 p-4 pb-3 space-y-2">
           {row.person?.family_id ? (
-            <Link to={`/family/${row.person.family_id}`} className="block space-y-2" aria-label={`فتح أسرة ${row.name}`}>
+            <Link to={`/family/${row.person.family_id}`} state={{ backBtn: 'المتناولون' }} className="block space-y-2" aria-label={`فتح أسرة ${row.name}`}>
               <span className="block text-xl font-extrabold text-navy leading-snug">{row.name}</span>
               {row.where && <span className="block text-sm text-gray-500">{row.where}</span>}
             </Link>
