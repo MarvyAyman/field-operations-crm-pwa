@@ -115,3 +115,40 @@ def notify_family(request):
         note=str(appt.id), created_by=member.id, created_at=timezone.now(),
     )
     return Response({'id': str(log.id), 'outcome': outcome, 'outcome_at': log.created_at.isoformat()}, status=201)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def notice_report(request):
+    """Admin only. The «افتقاد الأسر» phone calls (telling a family the priest visits today), one row per day per caller:
+    [{date, caller_id, caller_name, informed, busy, no_answer, total, families}], newest first."""
+    from datetime import timedelta
+    member = get_active_member(request.user)
+    if member is None or member.role != 'admin':
+        raise PermissionDenied('Forbidden')
+    try:
+        days = max(1, min(60, int(request.query_params.get('days', 14))))
+    except ValueError:
+        days = 14
+    since = timezone.now() - timedelta(days=days)
+    logs = CallLog.objects.filter(church_id=member.church_id, outcome__in=NOTICE_OUTCOMES, created_at__gte=since).order_by('created_at')
+    names = {}
+    rows = {}
+    for log in logs:
+        if not _is_uuid(log.note):
+            continue
+        day = timezone.localtime(log.created_at).date().isoformat()
+        row = rows.setdefault((day, log.created_by), {'date': day, 'caller_id': str(log.created_by) if log.created_by else None,
+                                                    'informed': 0, 'busy': 0, 'no_answer': 0, 'total': 0, '_f': set()})
+        row[log.outcome] += 1
+        row['total'] += 1
+        row['_f'].add(log.family_id)
+    for m in Member.objects.filter(id__in={k[1] for k in rows if k[1]}):
+        names[m.id] = getattr(m, 'full_name', None) or m.email
+    out = []
+    for (day, cid), row in rows.items():
+        row['families'] = len(row.pop('_f'))
+        row['caller_name'] = names.get(cid) or ''
+        out.append(row)
+    out.sort(key=lambda r: r['date'], reverse=True)
+    return Response(out)

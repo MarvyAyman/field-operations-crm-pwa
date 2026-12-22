@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CalendarCheck, LogOut, Minus, Plus, ShieldAlert } from 'lucide-react';
+import { ArrowLeftRight, Bell, CalendarCheck, LogOut, Minus, PhoneCall, Plus, ShieldAlert } from 'lucide-react';
+import { useNotificationPrefs } from '../notifications.js';
 import { isAutoOn, setAutoOn } from '../agenda/autoRecord.js';
 import BottomSheet from './BottomSheet.jsx';
 import PriestAvatar from './PriestAvatar.jsx';
@@ -12,6 +13,7 @@ export default function AccountSheet({ onClose, onLogout }) {
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(isAutoOn);
   const toggleDelete = async () => { setBusy(true); try { await setDeleteMode(!user.delete_mode); } catch { window.alert('تعذّر تغيير الإعداد. تأكد من اتصالك بالإنترنت.'); } setBusy(false); };
+  const [prefs, setPref] = useNotificationPrefs();
   const [level, setLevel] = useState(getFontLevel);
   const change = (d) => setLevel(setFontLevel(level + d));
 
@@ -52,6 +54,33 @@ export default function AccountSheet({ onClose, onLogout }) {
               <span className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${auto ? '-translate-x-5' : ''}`} />
             </span>
           </button>
+
+          {user?.role === 'admin' && (
+            <div>
+              <p className="mb-2 font-bold text-navy">الإشعارات</p>
+              <div className="space-y-2">
+                {[
+                  ['summary', Bell, 'ملخص تحديث الأسر', 'تقرير يومي بنتائج اتصالات فريق الاتصال'],
+                  ['notices', PhoneCall, 'الاشتراك في اتصالات افتقاد الأسر', 'تقرير يومي بمن تم إبلاغه بزيارة اليوم ومن لم يرد'],
+                  ['activity', ArrowLeftRight, 'النقل والحذف', 'عند نقل أو حذف أسرة أو مبنى أو شارع'],
+                ].map(([key, Icon, title, hint]) => (
+                  <button
+                    key={key} type="button" role="switch" aria-checked={prefs[key]} onClick={() => setPref(key, !prefs[key])}
+                    className={`flex w-full items-center gap-3 rounded-2xl p-3 text-right ${prefs[key] ? 'bg-gold/15 ring-1 ring-gold/50' : 'bg-gray-50'}`}
+                  >
+                    <Icon className={`h-6 w-6 shrink-0 ${prefs[key] ? 'text-maroon' : 'text-gray-400'}`} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold text-navy">{title}</span>
+                      <span className="block text-sm text-gray-500">{hint}</span>
+                    </span>
+                    <span className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${prefs[key] ? 'bg-maroon' : 'bg-gray-300'}`}>
+                      <span className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${prefs[key] ? '-translate-x-5' : ''}`} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {user?.can_delete_locations && (
             <div>
