@@ -20,7 +20,7 @@ export default function DeskToday() {
         <span className="flex items-center gap-2 text-gray-600"><CalendarDays className="w-5 h-5" />{new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
       </header>
 
-      {error && <p className="rounded-xl bg-red-50 text-red-700 p-4 font-bold">تعذّر تحميل التقرير. تأكدي من الاتصال بالإنترنت.</p>}
+      {error && <p className="rounded-xl bg-red-50 text-red-700 p-4 font-bold">تعذّر تحميل التقرير. تأكد من الاتصال بالإنترنت.</p>}
 
       <SummaryCards counts={counts} />
       <p className="text-gray-600">إجمالي الاتصالات اليوم: <b className="text-navy">{counts.total}</b> — عدد الأسر التي تم التواصل معها: <b className="text-navy">{counts.families}</b>. يصل هذا الملخص للمسؤول تلقائيًا.</p>

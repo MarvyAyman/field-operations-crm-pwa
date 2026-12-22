@@ -11,10 +11,24 @@ export const INFORMED = { key: 'informed', label: 'تم إبلاغ الأسرة'
 
 export const outcomeOf = (key) => (key === INFORMED.key ? INFORMED : OUTCOMES.find((o) => o.key === key));
 
+// Per-person call status, set from the family page's table (kept in people.extra.call_status, so it syncs like any person data)
+export const CALL_STATUSES = [
+  { key: 'replied', label: 'رد', tone: 'green' },
+  { key: 'suspended', label: 'مرفوع مؤقتاً من الخدمة', tone: 'slate' },
+  { key: 'closed', label: 'مغلق أو غير متاح', tone: 'slate' },
+  { key: 'no_reply', label: 'لم يرد', tone: 'amber' },
+  { key: 'later', label: 'رد بموعد لاحق', tone: 'sky' },
+  { key: 'bad_network', label: 'الشبكة وحشة', tone: 'amber' },
+  { key: 'wrong_number', label: 'الرقم غلط', tone: 'red' },
+];
+export const callStatusOf = (key) => CALL_STATUSES.find((c) => c.key === key);
+
 // tailwind classes per tone (full class names, so Tailwind can see them)
 export const TONE = {
   green: { card: 'bg-green-50 border-green-200 text-green-800', chip: 'bg-green-100 text-green-800', on: 'bg-green-600 text-white border-green-600' },
   rose: { card: 'bg-rose-50 border-rose-200 text-rose-800', chip: 'bg-rose-100 text-rose-800', on: 'bg-rose-600 text-white border-rose-600' },
   amber: { card: 'bg-amber-50 border-amber-200 text-amber-800', chip: 'bg-amber-100 text-amber-800', on: 'bg-amber-500 text-white border-amber-500' },
+  sky: { card: 'bg-sky-50 border-sky-200 text-sky-800', chip: 'bg-sky-100 text-sky-800', on: 'bg-sky-600 text-white border-sky-600' },
+  red: { card: 'bg-red-50 border-red-200 text-red-800', chip: 'bg-red-100 text-red-800', on: 'bg-red-600 text-white border-red-600' },
   slate: { card: 'bg-slate-100 border-slate-200 text-slate-700', chip: 'bg-slate-200 text-slate-700', on: 'bg-slate-600 text-white border-slate-600' },
 };

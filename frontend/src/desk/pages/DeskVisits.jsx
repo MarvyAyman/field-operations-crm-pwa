@@ -12,8 +12,8 @@ const timeLabel = (t) => {
 
 const RESULT = {
   informed: { label: 'تم الإبلاغ', cls: 'bg-green-100 text-green-800' },
-  busy: { label: 'مشغول — حاولي لاحقًا', cls: 'bg-amber-100 text-amber-800' },
-  no_answer: { label: 'لا يوجد رد — حاولي لاحقًا', cls: 'bg-slate-200 text-slate-700' },
+  busy: { label: 'مشغول — حاول لاحقًا', cls: 'bg-amber-100 text-amber-800' },
+  no_answer: { label: 'لا يوجد رد — حاول لاحقًا', cls: 'bg-slate-200 text-slate-700' },
 };
 
 // «افتقاد الأسر»: the families the priests booked a visit for (default today), to phone and tell them he is coming
@@ -42,7 +42,7 @@ export default function DeskVisits() {
       const res = await API.post('/desk/notify/', { appointment_id: row.appointment_id, outcome });
       setLocal((l) => ({ ...l, [row.appointment_id]: { outcome: res.data.outcome, outcome_at: res.data.outcome_at } }));
     } catch {
-      setError('تعذّر الحفظ. تأكدي من الاتصال بالإنترنت وحاولي مرة أخرى.');
+      setError('تعذّر الحفظ. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
     }
     setBusy('');
   };
@@ -61,7 +61,7 @@ export default function DeskVisits() {
       <p className="text-gray-600">{date === todayKey() ? 'الأسر التي سيزورها الآباء اليوم' : 'الأسر المحجوزة في هذا اليوم'}. اتصلي بكل أسرة وأبلغيها بموعد الزيارة.</p>
 
       {list.loading && <Loading />}
-      {list.error && <p className="text-maroon font-bold">تعذّر تحميل الزيارات. تأكدي من الاتصال بالإنترنت.</p>}
+      {list.error && <p className="text-maroon font-bold">تعذّر تحميل الزيارات. تأكد من الاتصال بالإنترنت.</p>}
       {error && <p role="alert" className="text-maroon font-bold">{error}</p>}
       {!list.loading && !list.error && rows.length === 0 && <p className="rounded-2xl bg-white p-8 text-center text-gray-500 shadow-sm">لا توجد زيارات محجوزة في هذا اليوم.</p>}
       {rows.length > 0 && <p className="font-bold text-navy">تم إبلاغ {informedCount} من {rows.length} أسرة</p>}

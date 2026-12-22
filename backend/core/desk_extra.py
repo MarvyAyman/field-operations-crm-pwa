@@ -1,7 +1,6 @@
 """Call-center extras: "when was each family last updated" and "which families are visited today" (to phone them)."""
 import uuid
 
-from django.db.models import Max
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework.decorators import api_view, permission_classes
@@ -24,16 +23,41 @@ def _desk_member(request):
     return member
 
 
+def _is_uuid(text):
+    try:
+        uuid.UUID(str(text))
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+# the four results of an update call (a call that only told the family "the father visits today" is not one of them)
+UPDATE_OUTCOMES = ('updated', 'callback', 'busy', 'no_answer')
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def last_updates(request):
-    """[{family_id, last_updated}] — the last time a caller recorded «تم التحديث» for each family of the church."""
+    """One row per family that was ever phoned:
+    {family_id, last_updated (last «تم التحديث», or null), last_outcome, last_call_at, callback_on} — the latest call and its result."""
     member = _desk_member(request)
-    rows = (
-        CallLog.objects.filter(church_id=member.church_id, outcome='updated', family_id__isnull=False)
-        .values('family_id').annotate(last=Max('created_at'))
+    logs = (
+        CallLog.objects.filter(church_id=member.church_id, outcome__in=UPDATE_OUTCOMES, family_id__isnull=False)
+        .order_by('created_at')
     )
-    return Response([{'family_id': str(r['family_id']), 'last_updated': r['last'].isoformat()} for r in rows])
+    rows = {}
+    for log in logs:
+        if _is_uuid(log.note):      # a «visit today» phone attempt (its note is the appointment id), not an update call
+            continue
+        fid = str(log.family_id)
+        row = rows.setdefault(fid, {'family_id': fid, 'last_updated': None})
+        if log.outcome == 'updated':
+            row['last_updated'] = log.created_at.isoformat()
+        row['last_outcome'] = log.outcome
+        row['last_call_at'] = log.created_at.isoformat()
+        cb = getattr(log, 'callback_on', None)
+        row['callback_on'] = cb.isoformat() if cb else None
+    return Response(list(rows.values()))
 
 
 @api_view(['GET'])

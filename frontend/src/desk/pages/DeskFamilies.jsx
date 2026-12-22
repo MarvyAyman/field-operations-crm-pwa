@@ -68,14 +68,14 @@ export default function DeskFamilies() {
       <h1 className="text-2xl lg:text-3xl font-extrabold text-navy">تحديث الأسر</h1>
       <label className="flex items-center gap-3 bg-white rounded-2xl shadow-sm p-4">
         <Search className="w-6 h-6 text-gray-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحثي باسم الأسرة أو أحد أفرادها أو الهاتف" className="flex-1 min-w-0 text-base lg:text-lg outline-none bg-transparent" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث باسم الأسرة أو أحد أفرادها أو الهاتف" className="flex-1 min-w-0 text-base lg:text-lg outline-none bg-transparent" />
       </label>
 
       {loading && <Loading />}
 
       {!needle && !loading && (
         <>
-          <p className="text-gray-600">اختاري المنطقة. عدد الأسر: {index.length}</p>
+          <p className="text-gray-600">اختر المنطقة. عدد الأسر: {index.length}</p>
           <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4">
             {areaCards.map(({ a, total, never }) => (
               <Link key={a.id} to={`/desk/areas/${a.id}`} className="bg-white rounded-2xl shadow-sm p-5 hover:shadow-md border-2 border-transparent hover:border-gold">

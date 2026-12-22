@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Save, CheckCircle2 } from 'lucide-react';
+import { Save, CheckCircle2, SkipForward } from 'lucide-react';
 import { OUTCOMES, TONE } from '../outcomes.js';
 import { saveCall } from '../callApi.js';
 import { inputClass } from '../../data.js';
 import { ErrorText } from '../../components/ui.jsx';
 
 // "How did the call end?" — the bar that creates the report entry
-export default function CallPanel({ familyId, onSaved }) {
+export default function CallPanel({ familyId, onSaved, onClose, onNext, nextName }) {
   const [outcome, setOutcome] = useState('');
   const [note, setNote] = useState('');
   const [callbackOn, setCallbackOn] = useState('');
@@ -14,16 +14,18 @@ export default function CallPanel({ familyId, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
 
-  const submit = async () => {
-    if (!outcome) return setError('اختاري نتيجة الاتصال');
+  // after = 'close' -> back to the list | 'next' -> open the next family of the list
+  const submit = async (after) => {
+    if (!outcome) return setError('اختر نتيجة الاتصال');
     setError('');
     setSaving(true);
     try {
       await saveCall({ family_id: familyId, outcome, note: note.trim() || null, callback_on: outcome === 'callback' && callbackOn ? callbackOn : null });
       setOutcome(''); setNote(''); setCallbackOn(''); setDone(true);
       onSaved();
+      if (after === 'next' && onNext) onNext(); else if (after === 'close' && onClose) onClose();
     } catch {
-      setError('تعذّر حفظ التحديث. تأكدي من الاتصال بالإنترنت وحاولي مرة أخرى.');
+      setError('تعذّر حفظ التحديث. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
     }
     setSaving(false);
   };
@@ -53,9 +55,16 @@ export default function CallPanel({ familyId, onSaved }) {
       <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="ملاحظة على الاتصال (اختياري)" className={inputClass} />
       <ErrorText>{error}</ErrorText>
       {done && <p role="status" className="flex items-center gap-2 text-green-700 font-bold"><CheckCircle2 className="w-5 h-5" /> تم تسجيل الاتصال في التقرير</p>}
-      <button type="button" onClick={submit} disabled={saving} className="bg-maroon text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 disabled:opacity-60">
-        <Save className="w-5 h-5" /> حفظ التحديث
-      </button>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" onClick={() => submit('close')} disabled={saving} className="bg-maroon text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 disabled:opacity-60">
+          <Save className="w-5 h-5" /> حفظ وإغلاق
+        </button>
+        {onNext && (
+          <button type="button" onClick={() => submit('next')} disabled={saving} title={nextName ? `التالية: ${nextName}` : undefined} className="bg-navy text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 disabled:opacity-60">
+            <SkipForward className="w-5 h-5" /> حفظ وجلب الأسرة التالية
+          </button>
+        )}
+      </div>
     </section>
   );
 }
