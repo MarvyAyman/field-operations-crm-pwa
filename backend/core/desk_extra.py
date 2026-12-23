@@ -32,7 +32,7 @@ def _is_uuid(text):
 
 
 # the four results of an update call (a call that only told the family "the father visits today" is not one of them)
-UPDATE_OUTCOMES = ('updated', 'callback', 'busy', 'no_answer')
+UPDATE_OUTCOMES = ('updated', 'callback', 'busy', 'no_answer', 'refused')
 
 
 @api_view(['GET'])

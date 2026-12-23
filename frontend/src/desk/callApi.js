@@ -27,7 +27,7 @@ export const todayKey = () => new Date().toLocaleDateString('en-CA');
 
 // counts of today's calls from a list of call_logs rows
 export function tally(rows) {
-  const out = { updated: 0, callback: 0, busy: 0, no_answer: 0, total: rows.length, families: new Set(rows.map((r) => r.family_id)).size };
+  const out = { updated: 0, callback: 0, busy: 0, no_answer: 0, refused: 0, total: rows.length, families: new Set(rows.map((r) => r.family_id)).size };
   for (const r of rows) if (r.outcome in out) out[r.outcome] += 1;
   return out;
 }

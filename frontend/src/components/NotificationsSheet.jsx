@@ -43,7 +43,7 @@ export default function NotificationsSheet({ onClose, isAdmin, notifications }) 
                 </>
               ) : (
                 <p className="mt-2 text-sm text-gray-700">
-                  {OUTCOMES.map((o) => `${o.label}: ${r[o.key]}`).join(' — ')}
+                  {OUTCOMES.map((o) => `${o.label}: ${r[o.key] ?? 0}`).join(' — ')}
                 </p>
               )}
               <p className="mt-1 text-xs text-gray-500">إجمالي {r.total} اتصال — {r.families} أسرة</p>

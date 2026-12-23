@@ -33,14 +33,14 @@ export default function CallPanel({ familyId, onSaved, onClose, onNext, nextName
   return (
     <section className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
       <h2 className="text-xl font-extrabold text-navy">نتيجة الاتصال</h2>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         {OUTCOMES.map((o) => (
           <button
             key={o.key}
             type="button"
             aria-pressed={outcome === o.key}
             onClick={() => { setOutcome(o.key); setDone(false); }}
-            className={`flex-1 rounded-xl border-2 p-3 font-bold ${outcome === o.key ? TONE[o.tone].on : 'bg-white border-gray-200 text-gray-700'}`}
+            className={`min-w-[8rem] flex-1 rounded-xl border-2 p-3 font-bold ${outcome === o.key ? TONE[o.tone].on : 'bg-white border-gray-200 text-gray-700'}`}
           >
             {o.label}
           </button>

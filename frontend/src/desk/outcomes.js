@@ -4,6 +4,7 @@ export const OUTCOMES = [
   { key: 'callback', label: 'موعد لاحق', short: 'اتصالات لموعد لاحق', tone: 'rose' },
   { key: 'busy', label: 'مشغول', short: 'محاولات مشغول', tone: 'amber' },
   { key: 'no_answer', label: 'لا يوجد رد', short: 'محاولات بلا رد', tone: 'slate' },
+  { key: 'refused', label: 'تم الرد ورفض الإدلاء بالبيانات', short: 'ردوا ورفضوا البيانات', tone: 'red' },
 ];
 
 // «افتقاد الأسر»: telling a family the priest is coming today (kept out of OUTCOMES: it is not a "update" call)
