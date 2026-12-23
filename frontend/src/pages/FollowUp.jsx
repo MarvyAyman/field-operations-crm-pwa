@@ -268,6 +268,15 @@ export default function FollowUp() {
           </div>
         )}
 
+        <section aria-label="ملخص الفترة" className={`rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm ${custom ? 'space-y-2' : 'flex items-center gap-3'}`}>
+          <h3 className={`min-w-0 text-sm font-bold text-navy ${custom ? '' : 'flex-1 truncate'}`}>{custom ? 'ملخص زيارات الفترة المحددة' : `ملخص زيارات ${TABS.find(([k]) => k === kind)[1]}`}</h3>
+          <div className="flex items-center gap-3">
+            <p className="flex items-baseline gap-1.5"><span data-visited className="text-xl font-bold text-navy">{ar(totals.families)}</span><span className="text-xs text-gray-500">أسرة</span></p>
+            <span className="h-6 w-px bg-gray-200" />
+            <p className="flex items-baseline gap-1.5"><span data-visits className="text-xl font-bold text-navy">{ar(totals.visits)}</span><span className="text-xs text-gray-500">زيارة</span></p>
+          </div>
+        </section>
+
         <div className="flex items-center justify-between">
           <button type="button" onClick={() => slide(-1)} aria-label="الشهر السابق" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white shadow-sm">
             <ChevronRight className="w-5 h-5" />
@@ -330,15 +339,6 @@ export default function FollowUp() {
             );
           })}
         </div>
-
-        <section aria-label="ملخص الفترة" className={`rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm ${custom ? 'space-y-2' : 'flex items-center gap-3'}`}>
-          <h3 className={`min-w-0 text-sm font-bold text-navy ${custom ? '' : 'flex-1 truncate'}`}>{custom ? 'ملخص زيارات الفترة المحددة' : `ملخص زيارات ${TABS.find(([k]) => k === kind)[1]}`}</h3>
-          <div className="flex items-center gap-3">
-            <p className="flex items-baseline gap-1.5"><span data-visited className="text-xl font-bold text-navy">{ar(totals.families)}</span><span className="text-xs text-gray-500">أسرة</span></p>
-            <span className="h-6 w-px bg-gray-200" />
-            <p className="flex items-baseline gap-1.5"><span data-visits className="text-xl font-bold text-navy">{ar(totals.visits)}</span><span className="text-xs text-gray-500">زيارة</span></p>
-          </div>
-        </section>
       </main>
 
       {picked && (
