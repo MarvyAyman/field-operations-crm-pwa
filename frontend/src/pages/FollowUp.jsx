@@ -485,7 +485,7 @@ export default function FollowUp() {
               )}
 
               {selecting ? (
-                <div className="space-y-2">
+                <div className="sticky bottom-0 z-10 -mx-3 -mb-2 space-y-2 border-t border-gray-200 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
                   <div className="flex gap-2">
                     <button
                       type="button" disabled={selectedCount === 0} onClick={copySelected}

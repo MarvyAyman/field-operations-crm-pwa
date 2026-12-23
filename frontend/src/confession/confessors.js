@@ -114,21 +114,22 @@ export function statsOf(rows) {
 export const NOT_SET = 'لم يحدد';
 export const addressText = (a) => [a.area, a.street, a.house && `مبنى ${a.house}`, a.direction, a.floor && `الدور ${a.floor}`, a.apartment && `شقة ${a.apartment}`, a.buildingNotes, a.free].filter(Boolean).join(' - ');
 
-// Required columns: name, last confession, count in the range. Address and phone are optional.
+// Required columns: name, last confession, count in the range, and ALL the confession dates inside the range (the filter in use). Address and phone are optional.
+const datesIn = (row, range) => row.dates.filter((d) => d >= range.from && d <= range.to).sort();
 export async function downloadXlsx(rows, range, { address = false, phone = false } = {}, filename, yearly = false) {
   const { default: writeXlsxFile } = await import('write-excel-file/universal');
-  const head = ['الاسم', 'تاريخ آخر اعتراف', yearly ? `عدد الاعترافات خلال سنة ${new Date().getFullYear()}` : `عدد الاعترافات (${fmtDate(range.from) || 'البداية'} - ${fmtDate(range.to)})`];
+  const head = ['الاسم', 'تاريخ آخر اعتراف', yearly ? `عدد الاعترافات خلال سنة ${new Date().getFullYear()}` : `عدد الاعترافات (${fmtDate(range.from) || 'البداية'} - ${fmtDate(range.to)})`, 'تواريخ الاعتراف في الفترة'];
   if (address) head.push('العنوان');
   if (phone) head.push('التليفون');
   const hcell = (value) => ({ value, fontWeight: 'bold', backgroundColor: '#E8DDB5', alignVertical: 'center' });
   const body = rows.map((r) => {
     const n = countIn(r, range);
-    const line = [{ value: r.name }, { value: r.last ? fmtDate(r.last) : '' }, n ? { value: n, type: Number } : { value: '' }];  // blank when none
+    const line = [{ value: r.name }, { value: r.last ? fmtDate(r.last) : '' }, n ? { value: n, type: Number } : { value: '' }, { value: datesIn(r, range).map(fmtDate).join('\n'), wrap: true, alignVertical: 'top' }];  // blank when none; one date per line
     if (address) line.push({ value: addressText(r.address) });
     if (phone) line.push({ value: r.phone || '' });
     return line;
   });
-  const widths = [28, 18, 26, 46, 16];
+  const widths = [28, 18, 26, 22, 46, 16];
   const blob = await writeXlsxFile([head.map(hcell), ...body], { columns: head.map((_, i) => ({ width: widths[i] })), rightToLeft: true }).toBlob();
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });

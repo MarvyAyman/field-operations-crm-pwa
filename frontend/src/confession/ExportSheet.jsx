@@ -10,7 +10,7 @@ export default function ExportSheet({ total, onExport, onClose }) {
   return (
     <BottomSheet title="تصدير إلى Excel" onClose={onClose}>
       <div className="space-y-4 pb-2">
-        <p className="text-sm text-gray-600">الأعمدة الأساسية: الاسم، تاريخ آخر اعتراف، عدد الاعترافات في الفترة ({total} اسم).</p>
+        <p className="text-sm text-gray-600">الأعمدة الأساسية: الاسم، تاريخ آخر اعتراف، عدد الاعترافات في الفترة، وكل تواريخ الاعتراف داخل الفترة التي اخترتها ({total} اسم).</p>
         {[['address', 'إضافة العنوان'], ['phone', 'إضافة التليفون']].map(([k, label]) => (
           <label key={k} className="flex items-center gap-3 bg-white border rounded-xl p-3 font-bold text-navy">
             <input type="checkbox" className="w-5 h-5 accent-maroon" checked={opt[k]} onChange={(e) => setOpt({ ...opt, [k]: e.target.checked })} /> {label}

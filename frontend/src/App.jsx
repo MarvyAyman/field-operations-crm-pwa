@@ -9,6 +9,7 @@ import BottomNav from './components/BottomNav.jsx';
 import AutoRecorder from './components/AutoRecorder.jsx';
 import Login from './pages/Login';
 import Home from './pages/Home';
+import Settings from './pages/Settings';
 import Area from './pages/Area';
 import Street from './pages/Street';
 import Building from './pages/Building';
@@ -59,6 +60,7 @@ function Shell() {
         <Route path="/login" element={<Login />} />
         <Route path="/" element={protect(<Home />)} />
 
+        <Route path="/settings" element={protect(<Settings />)} />
         <Route path="/dashboard" element={protect(<Dashboard />)} />
         <Route path="/communion" element={protect(<Communion />)} />
         <Route path="/follow-up" element={protect(<FollowUp />)} />
