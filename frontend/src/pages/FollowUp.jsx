@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Check, X, Clock, Plus, Pencil, CalendarRange, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, X, Clock, Plus, Pencil, CalendarRange, Trash2, Copy } from 'lucide-react';
 import TabHeader, { AddButton } from '../components/TabHeader.jsx';
 import BottomSheet from '../components/BottomSheet.jsx';
 import { useAuth } from '../auth.jsx';
@@ -61,6 +61,7 @@ export default function FollowUp() {
   const [selecting, setSelecting] = useState(false);   // the day sheet's «تحديد» mode: tick several appointments and delete them together
   const [sel, setSel] = useState(() => new Set());
   const [deleting, setDeleting] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [filter, setFilter] = useState('all');   // all / visit / meeting / communion
   const [recording, setRecording] = useState(null); // the communion / confession appointment being recorded
   const [shown, setShown] = useState(() => new Set()); // calendar filter (several can be on); none on = show everything
@@ -218,7 +219,27 @@ export default function FollowUp() {
   const pickedVisits = f === 'all' || f === 'done' ? dayVisits : [];
   const addUrl = (day) => `/agenda/new?date=${day}${KIND_ORDER.includes(f) ? `&kind=${f}` : ''}`;
   const toggleSel = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const selectedIds = pickedAppts.filter((a) => sel.has(a.id)).map((a) => a.id);   // only what the current tab shows
+  const selectedIds = pickedAppts.filter((a) => sel.has(a.id)).map((a) => a.id);   // only what the current tab shows (only appointments can be deleted here)
+  const selectable = [...pickedAppts.map((a) => a.id), ...pickedVisits.map((v) => v.id)];   // appointments and registered visits can be selected (for copy)
+  const selectedCount = selectable.filter((id) => sel.has(id)).length;
+  // the head of the family's name (a family's visit, or the family of the person for communion / confession); a meeting keeps its own title
+  const headName = (familyId) => {
+    const members = data.people.filter((p) => p.family_id === familyId && !p.deleted_at);
+    const isHead = (p) => lookupLabel(p.relation_id) === 'رب الأسرة' || String(p.person_no).trim() === '1';
+    return (members.find(isHead) || [...members].sort((a, b) => Number(a.person_no) - Number(b.person_no))[0])?.full_name || familyById.get(familyId)?.family_name || '';
+  };
+  const copySelected = async () => {
+    const names = [];
+    for (const a of pickedAppts.filter((x) => sel.has(x.id))) names.push(headName(a.family_id || data.people.find((p) => p.id === a.person_id)?.family_id) || a.title || '');
+    for (const v of pickedVisits.filter((x) => sel.has(x.id))) names.push(headName(v.family_id));
+    const text = [...new Set(names.filter(Boolean))].join('\n');
+    try { await navigator.clipboard.writeText(text); } catch {
+      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch { /* the sheet stays open: nothing lost */ }
+      t.remove();
+    }
+    setCopied(true); setTimeout(() => setCopied(false), 2000);
+  };
   const deleteSelected = async () => {
     if (!window.confirm(`حذف ${ar(selectedIds.length)} من المواعيد؟`)) return;
     setDeleting(true);
@@ -369,15 +390,15 @@ export default function FollowUp() {
                 <p className="py-6 text-center text-gray-500">لا توجد مواعيد في هذا اليوم</p>
               )}
 
-              {pickedAppts.length > 0 && (
+              {selectable.length > 0 && (
                 <div className="flex items-center justify-between gap-2">
-                  <SelectToggle on={selecting} label="تحديد للحذف" onClick={() => { setSelecting((s) => !s); setSel(new Set()); }} />
+                  <SelectToggle on={selecting} label="تحديد للنسخ أو الحذف" onClick={() => { setSelecting((s) => !s); setSel(new Set()); }} />
                   {selecting && (
                     <button
-                      type="button" onClick={() => setSel(selectedIds.length === pickedAppts.length ? new Set() : new Set(pickedAppts.map((a) => a.id)))}
+                      type="button" onClick={() => setSel(selectedCount === selectable.length ? new Set() : new Set(selectable))}
                       className="text-sm font-bold text-maroon"
                     >
-                      {selectedIds.length === pickedAppts.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
+                      {selectedCount === selectable.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
                     </button>
                   )}
                 </div>
@@ -441,8 +462,12 @@ export default function FollowUp() {
                       const f = familyById.get(v.family_id);
                       const sub = [where(f), lookupLabel(v.status_id), v.notes].filter(Boolean).join(' · ');
                       return (
-                        <li key={v.id} data-appt="visit-done" className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                          <Link to={`/family/${v.family_id}`} state={{ backBtn: 'مواعيدي' }} onClick={() => { remember(); close(); }} className="flex items-center gap-3 p-3">
+                        <li key={v.id} data-appt="visit-done" className={`rounded-2xl border shadow-sm ${selecting && sel.has(v.id) ? 'border-maroon bg-maroon/5' : 'border-gray-200 bg-white'}`}>
+                          <Link
+                            to={`/family/${v.family_id}`} state={{ backBtn: 'مواعيدي' }} className="flex items-center gap-3 p-3"
+                            onClick={(e) => { if (selecting) { e.preventDefault(); toggleSel(v.id); } else { remember(); close(); } }}
+                          >
+                            {selecting && <span role="checkbox" aria-checked={sel.has(v.id)} aria-label={`تحديد أسرة ${f?.family_name || ''}`} className="shrink-0"><TickBox checked={sel.has(v.id)} /></span>}
                             <span className="flex w-[5.25rem] shrink-0 flex-col items-center gap-1 whitespace-nowrap border-l border-gray-200 pl-3">
                               <span className="font-bold text-navy">{visitTime(v.created_at) || <Clock className="h-4 w-4 text-gray-400" />}</span>
                               <span className="rounded-full bg-gold/25 px-2.5 py-0.5 text-xs font-bold text-amber-800">مسجلة</span>
@@ -460,12 +485,23 @@ export default function FollowUp() {
               )}
 
               {selecting ? (
-                <button
-                  type="button" disabled={selectedIds.length === 0 || deleting} onClick={deleteSelected}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-700 p-3.5 font-bold text-white disabled:bg-gray-300"
-                >
-                  <Trash2 className="h-5 w-5" />{selectedIds.length ? `حذف (${ar(selectedIds.length)})` : 'اختر المواعيد للحذف'}
-                </button>
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <button
+                      type="button" disabled={selectedCount === 0} onClick={copySelected}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-navy p-3.5 font-bold text-white disabled:bg-gray-300"
+                    >
+                      {copied ? <Check className="h-5 w-5" strokeWidth={3} /> : <Copy className="h-5 w-5" />}{copied ? 'تم النسخ' : selectedCount ? `نسخ (${ar(selectedCount)})` : 'اختر للنسخ'}
+                    </button>
+                    <button
+                      type="button" disabled={selectedIds.length === 0 || deleting} onClick={deleteSelected}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-700 p-3.5 font-bold text-white disabled:bg-gray-300"
+                    >
+                      <Trash2 className="h-5 w-5" />{selectedIds.length ? `حذف (${ar(selectedIds.length)})` : 'حذف'}
+                    </button>
+                  </div>
+                  {selectedCount > selectedIds.length && <p className="text-center text-xs text-gray-500">الزيارات المسجلة تُنسخ فقط، ولا تُحذف من هنا</p>}
+                </div>
               ) : (
                 <Link to={addUrl(picked)} state={{ from: picked }} onClick={close} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-maroon bg-white p-3.5 font-bold text-maroon">
                   <Plus className="h-5 w-5" />إضافة موعد
