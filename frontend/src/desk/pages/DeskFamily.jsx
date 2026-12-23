@@ -87,9 +87,10 @@ export default function DeskFamily() {
   const removeNew = (id) => { setNewRows((r) => r.filter((x) => x.id !== id)); setDrafts((d) => { const n = { ...d }; delete n[id]; return n; }); };
 
   // the call status of one person: saved at once, with the time of the call
-  const setStatus = async (p, key) => {
+  const setStatus = async (p, slot, key) => {
+    const [k, at] = slot === 2 ? ['call_status2', 'call_status2_at'] : ['call_status', 'call_status_at'];
     const extra = { ...(p.extra || {}) };
-    if (key) { extra.call_status = key; extra.call_status_at = new Date().toISOString(); } else { delete extra.call_status; delete extra.call_status_at; }
+    if (key) { extra[k] = key; extra[at] = new Date().toISOString(); } else { delete extra[k]; delete extra[at]; }
     await updateRow('people', p.id, { extra: Object.keys(extra).length ? extra : null });
     runSync();
   };
@@ -172,7 +173,7 @@ export default function DeskFamily() {
           <span className="rounded-full bg-gray-100 px-4 py-2 font-bold text-gray-700">انتقلت إلى {area ? areaLabel(area) : 'كنيسة أخرى'}</span>
         )}
       </header>
-      {editMode && <p role="status" className="rounded-xl bg-gold/15 border border-gold/40 px-4 py-2 text-sm font-bold text-navy">وضع التعديل: غيّر ما تريد في بيانات الموقع والجدول ثم اضغط «حفظ التعديلات». حالة الاتصال تُحفظ فوراً.</p>}
+      {editMode && <p role="status" className="rounded-xl bg-gold/15 border border-gold/40 px-4 py-2 text-sm font-bold text-navy">وضع التعديل: غيّر ما تريد في بيانات الموقع والجدول ثم اضغط «حفظ التعديلات». حالتا الاتصال بكل رقم تُحفظان فوراً.</p>}
       {saveError && <p role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-2 text-sm font-bold text-red-700">{saveError}</p>}
 
       <section className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
