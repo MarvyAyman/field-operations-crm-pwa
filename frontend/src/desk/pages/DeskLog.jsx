@@ -20,7 +20,7 @@ export default function DeskLog() {
       {error && <p className="rounded-xl bg-red-50 text-red-700 p-4 font-bold">تعذّر تحميل السجل. تأكد من الاتصال بالإنترنت.</p>}
       <SummaryCards counts={tally(rows)} />
       <section className="bg-white rounded-2xl shadow-sm overflow-hidden">
-        {loading ? <p className="p-6 text-gray-500">جارِ التحميل…</p> : <CallTable rows={rows} familyName={(id) => names.get(id) || '—'} />}
+        {loading ? <p className="p-6 text-gray-500">جارِ التحميل…</p> : <CallTable rows={rows} familyName={(id) => names.get(id) || '—'} backTo={{ back: '/desk/log', backLabel: 'رجوع لسجل التحديثات' }} />}
       </section>
     </div>
   );

@@ -27,7 +27,7 @@ export default function DeskToday() {
 
       <section className="bg-white rounded-2xl shadow-sm overflow-hidden">
         <h2 className="p-4 text-xl font-extrabold text-navy">اتصالات اليوم</h2>
-        {loading ? <p className="p-6 text-gray-500">جارِ التحميل…</p> : <CallTable rows={rows} familyName={(id) => names.get(id) || '—'} />}
+        {loading ? <p className="p-6 text-gray-500">جارِ التحميل…</p> : <CallTable rows={rows} familyName={(id) => names.get(id) || '—'} backTo={{ back: '/desk', backLabel: 'رجوع لملخص اليوم' }} />}
       </section>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, Search } from 'lucide-react';
-import { useTables, searchKey, areaLabel, buildingLabel } from '../../data.js';
+import { useTables, searchKey, areaLabel, buildingLabel, lastVisitByFamily } from '../../data.js';
 import { Loading, NotFound } from '../../components/ui.jsx';
 import { useServerList } from '../callApi.js';
 import { OUTCOMES, TONE, outcomeOf } from '../outcomes.js';
@@ -12,7 +12,7 @@ const day = (iso) => new Date(iso).toLocaleDateString('ar-EG', { day: 'numeric',
 // One area: its families with the date each was last updated, the OLDEST first (never updated = first of all)
 export default function DeskArea() {
   const { areaId } = useParams();
-  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families']);
+  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families', 'visits']);
   const updates = useServerList('/desk/last-updates/');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('');   // '' = all | 'none' | an outcome key
@@ -20,7 +20,17 @@ export default function DeskArea() {
   const area = data.areas.find((a) => a.id === areaId);
 
   const rows = useMemo(() => {
-    const last = new Map(updates.rows.map((r) => [r.family_id, r.last_updated]));
+    // «آخر تحديث» = the latest of: a call that updated the data, or a registered visit (the visit list the server sends, ours, and the old last_visit_on)
+    const localVisit = lastVisitByFamily(data.visits.filter((v) => !v.deleted_at));
+    const latest = (...dates) => dates.filter(Boolean).map((d) => ({ d, t: new Date(d).getTime() })).filter((x) => !Number.isNaN(x.t)).sort((a, b) => b.t - a.t)[0]?.d || null;
+    const last = new Map();
+    const lastBy = new Map();
+    for (const f of data.families) {
+      const server = updates.rows.find((r) => r.family_id === f.id);
+      const visit = latest(server?.last_visit, localVisit.get(f.id), f.last_visit_on);
+      const best = latest(server?.last_updated, visit);
+      if (best) { last.set(f.id, best); lastBy.set(f.id, best === visit && best !== server?.last_updated ? 'visit' : 'call'); }
+    }
     const call = new Map(updates.rows.map((r) => [r.family_id, r]));
     const streets = new Map(data.streets.filter((s) => s.area_id === areaId).map((s) => [s.id, s]));
     const buildings = new Map(data.buildings.filter((b) => streets.has(b.street_id)).map((b) => [b.id, b]));
@@ -28,7 +38,7 @@ export default function DeskArea() {
       .filter((f) => !f.moved && buildings.has(f.building_id))
       .map((f) => {
         const b = buildings.get(f.building_id);
-        return { f, last: last.get(f.id) || null, call: call.get(f.id) || null, where: [streets.get(b.street_id)?.name, buildingLabel(b)].filter(Boolean).join(' › ') };
+        return { f, last: last.get(f.id) || null, by: lastBy.get(f.id), call: call.get(f.id) || null, where: [streets.get(b.street_id)?.name, buildingLabel(b)].filter(Boolean).join(' › ') };
       })
       .sort((x, y) => (x.last ? 1 : 0) - (y.last ? 1 : 0) || String(x.last).localeCompare(String(y.last)) || x.f.family_name.localeCompare(y.f.family_name, 'ar'));
   }, [data, updates.rows, areaId]);
@@ -64,7 +74,7 @@ export default function DeskArea() {
       </div>
       <p className="text-sm text-gray-500">مرتبة من الأقدم تحديثًا إلى الأحدث</p>
       <ul className="space-y-2">
-        {shown.map(({ f, last, call, where }) => {
+        {shown.map(({ f, last, by, call, where }) => {
           const res = outcomeOf(call?.last_outcome);
           return (
           <li key={f.id}>
@@ -75,7 +85,7 @@ export default function DeskArea() {
               </div>
               <span className="text-gray-500" dir="ltr">{f.primary_phone}</span>
               <div className="flex shrink-0 flex-col items-end gap-1 sm:w-56">
-                <span className={`w-full whitespace-nowrap rounded-full px-3 py-1 text-center text-sm font-bold ${last ? 'bg-green-100 text-green-800' : 'bg-rose-100 text-rose-800'}`}>{last ? `آخر تحديث: ${day(last)}` : 'لم تُحدَّث بعد'}</span>
+                <span className={`w-full whitespace-nowrap rounded-full px-3 py-1 text-center text-sm font-bold ${last ? 'bg-green-100 text-green-800' : 'bg-rose-100 text-rose-800'}`}>{last ? `آخر تحديث: ${day(last)}${by === 'visit' ? ' (زيارة)' : ''}` : 'لم تُحدَّث بعد'}</span>
                 {res ? (
                   <span className={`w-full whitespace-nowrap rounded-full px-3 py-0.5 text-center text-xs font-bold ${TONE[res.tone].chip}`}>
                     {res.label}{call?.last_outcome === 'callback' && call.callback_on ? ` · ${day(call.callback_on)}` : ''}

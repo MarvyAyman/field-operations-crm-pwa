@@ -39,7 +39,7 @@ UPDATE_OUTCOMES = ('updated', 'callback', 'busy', 'no_answer', 'refused')
 @permission_classes([IsAuthenticated])
 def last_updates(request):
     """One row per family that was ever phoned:
-    {family_id, last_updated (last «تم التحديث», or null), last_outcome, last_call_at, callback_on} — the latest call and its result."""
+    {family_id, last_updated (last «تم التحديث», or null), last_outcome, last_call_at, callback_on, last_visit} — the latest call and its result, and the date of the last registered visit."""
     member = _desk_member(request)
     logs = (
         CallLog.objects.filter(church_id=member.church_id, outcome__in=UPDATE_OUTCOMES, family_id__isnull=False)
@@ -57,6 +57,13 @@ def last_updates(request):
         row['last_call_at'] = log.created_at.isoformat()
         cb = getattr(log, 'callback_on', None)
         row['callback_on'] = cb.isoformat() if cb else None
+    # a registered visit is a data update too: the last visit date of every family (even one never phoned)
+    from django.db.models import Max
+    from .models import Visit
+    for fid, day in (Visit.objects.filter(church_id=member.church_id, deleted_at__isnull=True, visited_on__isnull=False, family_id__isnull=False)
+                     .values_list('family_id').annotate(last=Max('visited_on'))):
+        row = rows.setdefault(str(fid), {'family_id': str(fid), 'last_updated': None, 'last_outcome': None, 'last_call_at': None, 'callback_on': None})
+        row['last_visit'] = day.isoformat()
     return Response(list(rows.values()))
 
 

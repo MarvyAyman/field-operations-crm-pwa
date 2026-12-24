@@ -225,7 +225,7 @@ export default function DeskFamily() {
 
       <section className="bg-white rounded-2xl shadow-sm overflow-hidden">
         <h2 className="p-4 text-xl font-extrabold text-navy">اتصالات سابقة بهذه الأسرة</h2>
-        <CallTable rows={calls.rows} familyName={() => family.family_name} showCaller showDay />
+        <CallTable rows={calls.rows} familyName={() => family.family_name} showCaller showDay linkFamily={false} />
       </section>
 
       {editing && (
