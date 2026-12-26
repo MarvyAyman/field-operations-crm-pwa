@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Pencil, MapPin } from 'lucide-react';
+import { Pencil, MapPin, Plus } from 'lucide-react';
 import { useAuth } from '../auth.jsx';
 import { deleteRow, deleteTree } from '../db';
 import DeleteTreeSheet from '../components/DeleteTreeSheet.jsx';
@@ -71,13 +71,20 @@ export default function Building() {
         {done && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm font-bold text-green-800">{done}</p>}
         {building.notes && <p className="p-3 rounded-lg bg-white text-gray-700 shadow-sm">{building.notes}</p>}
 
-        {!sel.on && <div className="flex gap-2">
+        {!sel.on && <div className="flex flex-wrap gap-2">
           <Link
             to={`/building/${buildingId}/edit`}
             className="flex-1 bg-gold/15 text-navy border-2 border-gold/50 font-bold p-4 rounded-xl flex items-center justify-center gap-2"
             aria-label="تعديل المبنى"
           >
             <Pencil className="w-5 h-5" /> تعديل المبنى
+          </Link>
+          {/* the area, street and building are filled in from this page */}
+          <Link
+            to={`/family/add?building=${buildingId}`}
+            className="flex-1 bg-maroon text-white font-bold p-4 rounded-xl flex items-center justify-center gap-2"
+          >
+            <Plus className="w-5 h-5" /> إضافة أسرة
           </Link>
           {(hasLocation(building) || building.maps_url) && (
             <a

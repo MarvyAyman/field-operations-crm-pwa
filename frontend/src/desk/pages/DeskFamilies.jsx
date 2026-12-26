@@ -4,12 +4,14 @@ import { Search, ChevronLeft, MapPin } from 'lucide-react';
 import { useTables, searchKey, areaLabel, buildingLabel } from '../../data.js';
 import { useServerList } from '../callApi.js';
 import { Loading } from '../../components/ui.jsx';
+import { familyUpdates } from '../updateInfo.js';
+import UpdateProgress from '../components/UpdateProgress.jsx';
 
 const SHOWN = 40;
 
 // «تحديث الأسر»: pick an area (cards) to see its families, or search straight for a family
 export default function DeskFamilies() {
-  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families', 'people']);
+  const { data, loading } = useTables(['areas', 'streets', 'buildings', 'families', 'people', 'visits']);
   const updates = useServerList('/desk/last-updates/');
   const [q, setQ] = useState('');
 
@@ -25,9 +27,9 @@ export default function DeskFamilies() {
     };
   }, [data]);
 
-  // per area: how many families, and how many were never updated by the call center
+  // per area: how many families, and how many are updated (a call or a visit)
   const areaCards = useMemo(() => {
-    const updated = new Set(updates.rows.map((r) => r.family_id));
+    const updated = familyUpdates(data.families, updates.rows, data.visits);   // updated by a call or a visit
     const streetArea = new Map(data.streets.map((s) => [s.id, s.area_id]));
     const buildingArea = new Map(data.buildings.map((b) => [b.id, streetArea.get(b.street_id)]));
     const stats = new Map();
@@ -35,14 +37,14 @@ export default function DeskFamilies() {
       if (f.moved) continue;
       const id = buildingArea.get(f.building_id);
       if (!id) continue;
-      const s = stats.get(id) || { total: 0, never: 0 };
+      const s = stats.get(id) || { total: 0, done: 0 };
       s.total += 1;
-      if (!updated.has(f.id)) s.never += 1;
+      if (updated.has(f.id)) s.done += 1;
       stats.set(id, s);
     }
     return data.areas
       .filter((a) => a.kind !== 'other_church')
-      .map((a) => ({ a, ...(stats.get(a.id) || { total: 0, never: 0 }) }))
+      .map((a) => ({ a, ...(stats.get(a.id) || { total: 0, done: 0 }) }))
       .sort((x, y) => areaLabel(x.a).localeCompare(areaLabel(y.a), 'ar', { numeric: true }));
   }, [data, updates.rows]);
 
@@ -77,11 +79,11 @@ export default function DeskFamilies() {
         <>
           <p className="text-gray-600">اختر المنطقة. عدد الأسر: {index.length}</p>
           <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4">
-            {areaCards.map(({ a, total, never }) => (
+            {areaCards.map(({ a, total, done }) => (
               <Link key={a.id} to={`/desk/areas/${a.id}`} className="bg-white rounded-2xl shadow-sm p-5 hover:shadow-md border-2 border-transparent hover:border-gold">
                 <div className="flex items-center gap-2 text-navy"><MapPin className="w-5 h-5" /><span className="text-xl font-extrabold">{areaLabel(a)}</span></div>
-                <p className="mt-3 text-gray-700">{total} أسرة</p>
-                <p className={`text-sm font-bold ${never ? 'text-maroon' : 'text-green-700'}`}>{never ? `${never} لم تُحدَّث بعد` : 'كلها محدّثة'}</p>
+                <p className="mt-3 mb-2 text-gray-700">{total} أسرة</p>
+                <UpdateProgress done={done} total={total} />
               </Link>
             ))}
           </div>

@@ -1,18 +1,23 @@
 import { useState } from 'react';
 import { Save, CheckCircle2, SkipForward } from 'lucide-react';
-import { OUTCOMES, TONE } from '../outcomes.js';
+import { OUTCOMES, TONE, suggestOutcome } from '../outcomes.js';
+import { todayKey } from '../callApi.js';
 import { saveCall } from '../callApi.js';
 import { inputClass } from '../../data.js';
 import { ErrorText } from '../../components/ui.jsx';
 
 // "How did the call end?" — the bar that creates the report entry
-export default function CallPanel({ familyId, onSaved, onClose, onNext, nextName }) {
-  const [outcome, setOutcome] = useState('');
+export default function CallPanel({ people = [], familyId, onSaved, onClose, onNext, nextName }) {
+  const [picked, setPicked] = useState('');    // chosen by hand: wins over the suggestion
+  const [done, setDone] = useState(false);
+  const suggestion = done ? '' : suggestOutcome(people, todayKey());   // nothing suggested right after saving
+  const outcome = picked || suggestion;
+  const auto = !picked && Boolean(suggestion);
+  const setOutcome = setPicked;
   const [note, setNote] = useState('');
   const [callbackOn, setCallbackOn] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState(false);
 
   // after = 'close' -> back to the list | 'next' -> open the next family of the list
   const submit = async (after) => {
@@ -21,7 +26,7 @@ export default function CallPanel({ familyId, onSaved, onClose, onNext, nextName
     setSaving(true);
     try {
       await saveCall({ family_id: familyId, outcome, note: note.trim() || null, callback_on: outcome === 'callback' && callbackOn ? callbackOn : null });
-      setOutcome(''); setNote(''); setCallbackOn(''); setDone(true);
+      setPicked(''); setNote(''); setCallbackOn(''); setDone(true);
       onSaved();
       if (after === 'next' && onNext) onNext(); else if (after === 'close' && onClose) onClose();
     } catch {
@@ -33,6 +38,7 @@ export default function CallPanel({ familyId, onSaved, onClose, onNext, nextName
   return (
     <section className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
       <h2 className="text-xl font-extrabold text-navy">نتيجة الاتصال</h2>
+      {auto && <p className="text-sm text-gray-600">تم اختيار النتيجة تلقائيًا من حالات الأرقام. يمكنك تغييرها.</p>}
       <div className="flex flex-wrap gap-3">
         {OUTCOMES.map((o) => (
           <button

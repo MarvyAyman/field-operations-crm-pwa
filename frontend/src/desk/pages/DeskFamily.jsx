@@ -13,9 +13,9 @@ import FamilyMembersTable from '../components/FamilyMembersTable.jsx';
 import PlaceEditor from '../components/PlaceEditor.jsx';
 import { placeOf, savePlace } from '../placeEdit.js';
 
-const NAMES = ['areas', 'streets', 'buildings', 'families', 'people', 'family_internal_notes', 'lookup_values'];
+const NAMES = ['areas', 'streets', 'buildings', 'families', 'people', 'lookup_values'];
 
-// One family: where it lives, its members (editable), the internal note, and how the call ended
+// One family: where it lives, its members (editable), and how the call ended
 export default function DeskFamily() {
   const { familyId } = useParams();
   const { state: nav } = useLocation();
@@ -33,14 +33,11 @@ export default function DeskFamily() {
   const [placeDraft, setPlaceDraft] = useState(null);  // { moved, areaId, streetId, buildingId, ... } while the place is being changed
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [noteText, setNoteText] = useState(null);     // null = untouched
-  const [noteSaved, setNoteSaved] = useState(false);
 
   const family = data.families.find((f) => f.id === familyId);
   const building = data.buildings.find((b) => b.id === family?.building_id);
   const street = data.streets.find((s) => s.id === building?.street_id);
   const area = data.areas.find((a) => a.id === street?.area_id);
-  const noteRow = data.family_internal_notes.find((n) => n.family_id === familyId);
   const people = useMemo(() => sortPeople(data.people.filter((p) => p.family_id === familyId)), [data.people, familyId]);
   const isHeadOf = (p) => data.lookup_values.find((l) => l.id === p.relation_id)?.label === 'رب الأسرة' || String(p.person_no).trim() === '1';
   const head = people.find(isHeadOf) || people[0] || null;
@@ -51,16 +48,6 @@ export default function DeskFamily() {
 
   if (loading) return <Loading />;
   if (!family) return <NotFound back={backTo} />;
-
-  const note = noteText ?? noteRow?.note ?? '';
-  const saveNote = async () => {
-    const now = new Date().toISOString();
-    if (noteRow) await updateRow('family_internal_notes', noteRow.id, { note });
-    else await createRow('family_internal_notes', { id: newId(), church_id: user?.church_id ?? null, family_id: familyId, note, created_at: now, updated_at: now });
-    runSync();
-    setNoteText(null);
-    setNoteSaved(true);
-  };
 
   const rows = [...people.map((p) => ({ id: p.id, person: p, isNew: false })), ...newRows.map((r) => ({ id: r.id, person: null, isNew: true }))];
   const get = (row, key) => {
@@ -212,16 +199,7 @@ export default function DeskFamily() {
         />
       </section>
 
-      <section className="bg-white rounded-2xl shadow-sm p-5 space-y-3">
-        <h2 className="text-xl font-extrabold text-navy">ملاحظة داخلية للفريق</h2>
-        <textarea value={note} onChange={(e) => { setNoteText(e.target.value); setNoteSaved(false); }} rows={3} placeholder="اكتب ملاحظة داخلية للفريق…" className={inputClass} />
-        <div className="flex items-center gap-4">
-          <button type="button" disabled={noteText === null} onClick={saveNote} className="bg-navy text-white font-bold px-5 py-2.5 rounded-xl flex items-center gap-2 disabled:opacity-40"><Save className="w-4 h-4" /> حفظ الملاحظة</button>
-          {noteSaved && <span className="text-green-700 font-bold">تم الحفظ</span>}
-        </div>
-      </section>
-
-      <CallPanel familyId={familyId} onSaved={calls.reload} onClose={() => navigate(backTo)} nextName={nextFamily?.family_name} onNext={nextFamily ? () => navigate(`/desk/family/${nextFamily.id}`, { state: nav, replace: true }) : null} />
+      <CallPanel people={people} familyId={familyId} onSaved={calls.reload} onClose={() => navigate(backTo)} nextName={nextFamily?.family_name} onNext={nextFamily ? () => navigate(`/desk/family/${nextFamily.id}`, { state: nav, replace: true }) : null} />
 
       <section className="bg-white rounded-2xl shadow-sm overflow-hidden">
         <h2 className="p-4 text-xl font-extrabold text-navy">اتصالات سابقة بهذه الأسرة</h2>

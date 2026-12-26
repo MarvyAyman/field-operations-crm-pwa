@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, Search } from 'lucide-react';
-import { useTables, searchKey, areaLabel, buildingLabel, lastVisitByFamily } from '../../data.js';
+import { useTables, searchKey, areaLabel, buildingLabel } from '../../data.js';
+import { familyUpdates } from '../updateInfo.js';
 import { Loading, NotFound } from '../../components/ui.jsx';
 import { useServerList } from '../callApi.js';
 import { OUTCOMES, TONE, outcomeOf } from '../outcomes.js';
 
-const NONE = 'none';   // never phoned
+const NONE = 'none';
+const DONE = 'done';
+const TODO = 'todo';   // never phoned
 const day = (iso) => new Date(iso).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
 
 // One area: its families with the date each was last updated, the OLDEST first (never updated = first of all)
@@ -20,17 +23,9 @@ export default function DeskArea() {
   const area = data.areas.find((a) => a.id === areaId);
 
   const rows = useMemo(() => {
-    // «آخر تحديث» = the latest of: a call that updated the data, or a registered visit (the visit list the server sends, ours, and the old last_visit_on)
-    const localVisit = lastVisitByFamily(data.visits.filter((v) => !v.deleted_at));
-    const latest = (...dates) => dates.filter(Boolean).map((d) => ({ d, t: new Date(d).getTime() })).filter((x) => !Number.isNaN(x.t)).sort((a, b) => b.t - a.t)[0]?.d || null;
-    const last = new Map();
-    const lastBy = new Map();
-    for (const f of data.families) {
-      const server = updates.rows.find((r) => r.family_id === f.id);
-      const visit = latest(server?.last_visit, localVisit.get(f.id), f.last_visit_on);
-      const best = latest(server?.last_updated, visit);
-      if (best) { last.set(f.id, best); lastBy.set(f.id, best === visit && best !== server?.last_updated ? 'visit' : 'call'); }
-    }
+    const upd = familyUpdates(data.families, updates.rows, data.visits);
+    const last = new Map([...upd].map(([id, u]) => [id, u.last]));
+    const lastBy = new Map([...upd].map(([id, u]) => [id, u.by]));
     const call = new Map(updates.rows.map((r) => [r.family_id, r]));
     const streets = new Map(data.streets.filter((s) => s.area_id === areaId).map((s) => [s.id, s]));
     const buildings = new Map(data.buildings.filter((b) => streets.has(b.street_id)).map((b) => [b.id, b]));
@@ -50,21 +45,27 @@ export default function DeskArea() {
   const resultOf = (r) => r.call?.last_outcome || NONE;
   const counts = rows.reduce((m, r) => ({ ...m, [resultOf(r)]: (m[resultOf(r)] || 0) + 1 }), {});
   const shown = rows
-    .filter((r) => !filter || resultOf(r) === filter)
+    .filter((r) => !filter || (filter === DONE ? Boolean(r.last) : filter === TODO ? !r.last : resultOf(r) === filter))
     .filter((r) => !needle || searchKey(`${r.f.family_name} ${r.where} ${r.f.primary_phone ?? ''}`).includes(needle));
   const queue = shown.map((r) => r.f.id);   // «حفظ وجلب الأسرة التالية» follows this order
-  const chips = [{ key: '', label: 'الكل', n: rows.length }, { key: NONE, label: 'لم يُتصل بها', n: counts[NONE] || 0 }, ...OUTCOMES.map((o) => ({ key: o.key, label: o.label, n: counts[o.key] || 0 }))];
+  const doneCount = rows.filter((r) => r.last).length;
+  // 'done' / 'todo' = updated (by a call or a visit) or not yet; the rest filter by the result of the last call («تم التحديث» is covered by 'done')
+  const chips = [
+    { key: '', label: 'الكل', n: rows.length }, { key: DONE, label: 'تم التحديث', n: doneCount }, { key: TODO, label: 'لم يُحدَّث بعد', n: rows.length - doneCount },
+    { key: NONE, label: 'لم يُتصل بها', n: counts[NONE] || 0 },
+    ...OUTCOMES.filter((o) => o.key !== 'updated').map((o) => ({ key: o.key, label: o.label, n: counts[o.key] || 0 })),
+  ];
 
   return (
     <div className="space-y-6">
       <Link to="/desk/families" className="inline-flex items-center gap-1 text-maroon font-bold"><ChevronRight className="w-5 h-5" /> رجوع للمناطق</Link>
-      <h1 className="text-2xl lg:text-3xl font-extrabold text-navy">{areaLabel(area)} <span className="text-lg font-bold text-gray-500">({rows.length} أسرة)</span></h1>
+      <h1 className="text-2xl lg:text-3xl font-extrabold text-navy">{areaLabel(area)} <span className="text-lg font-bold text-gray-500">({rows.length - doneCount === 0 ? `كلها محدّثة · ${rows.length} أسرة` : `متبقي ${rows.length - doneCount} من ${rows.length} أسرة`})</span></h1>
       <label className="flex items-center gap-3 bg-white rounded-2xl shadow-sm p-4">
         <Search className="w-6 h-6 text-gray-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث في أسر هذه المنطقة" className="flex-1 text-lg outline-none bg-transparent" />
       </label>
       {updates.error && <p className="text-amber-700 font-bold">تعذّر تحميل تواريخ آخر تحديث. تأكد من الاتصال بالإنترنت.</p>}
-      <div role="group" aria-label="تصفية حسب نتيجة آخر اتصال" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="تصفية الأسر" className="flex flex-wrap gap-2">
         {chips.map((c) => (
           <button key={c.key || 'all'} type="button" aria-pressed={filter === c.key} onClick={() => setFilter(c.key)}
             className={`rounded-full border-2 px-4 py-1.5 text-sm font-bold ${filter === c.key ? 'border-navy bg-navy text-white' : 'border-gray-200 bg-white text-gray-700'}`}>

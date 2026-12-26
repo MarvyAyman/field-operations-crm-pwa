@@ -33,3 +33,18 @@ export const TONE = {
   red: { card: 'bg-red-50 border-red-200 text-red-800', chip: 'bg-red-100 text-red-800', on: 'bg-red-600 text-white border-red-600' },
   slate: { card: 'bg-slate-100 border-slate-200 text-slate-700', chip: 'bg-slate-200 text-slate-700', on: 'bg-slate-600 text-white border-slate-600' },
 };
+
+// The call's overall result, worked out from the statuses of the numbers dialled TODAY (older statuses belong to earlier calls).
+// It only pre-selects a button: the caller can change it. Someone replied -> «تم التحديث» (she picks «رفض الإدلاء بالبيانات» herself if they refused).
+export function suggestOutcome(people, today) {
+  const keys = [];
+  for (const p of people) {
+    const x = p.extra || {};
+    for (const [k, at] of [['call_status', 'call_status_at'], ['call_status2', 'call_status2_at']]) {
+      if (x[k] && x[at] && new Date(x[at]).toLocaleDateString('en-CA') === today) keys.push(x[k]);
+    }
+  }
+  if (keys.includes('replied')) return 'updated';
+  if (keys.includes('later')) return 'callback';
+  return keys.length ? 'no_answer' : '';
+}
