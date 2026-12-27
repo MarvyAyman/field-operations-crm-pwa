@@ -76,6 +76,11 @@ export default function CallPanel({ people = [], familyId, onSaved, onClose, onN
             <SkipForward className="w-5 h-5" /> جلب الأسرة التالية
           </button>
         )}
+        {onNext && (
+          <button type="button" onClick={() => submit('next')} disabled={saving} title={nextName ? `التالية: ${nextName}` : undefined} className="bg-navy text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 disabled:opacity-60">
+            <Save className="w-5 h-5" /> حفظ وجلب الأسرة التالية
+          </button>
+        )}
       </div>
     </section>
   );
