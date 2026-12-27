@@ -35,6 +35,12 @@ export default function CallPanel({ people = [], familyId, onSaved, onClose, onN
     setSaving(false);
   };
 
+  // straight to the next family, nothing is saved; if a result is chosen but not saved yet, ask first
+  const skipToNext = () => {
+    if (outcome && !window.confirm('نتيجة الاتصال لم تُحفظ بعد. تجاهلها والانتقال للأسرة التالية؟')) return;
+    onNext();
+  };
+
   return (
     <section className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
       <h2 className="text-xl font-extrabold text-navy">نتيجة الاتصال</h2>
@@ -66,8 +72,8 @@ export default function CallPanel({ people = [], familyId, onSaved, onClose, onN
           <Save className="w-5 h-5" /> حفظ وإغلاق
         </button>
         {onNext && (
-          <button type="button" onClick={() => submit('next')} disabled={saving} title={nextName ? `التالية: ${nextName}` : undefined} className="bg-navy text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 disabled:opacity-60">
-            <SkipForward className="w-5 h-5" /> حفظ وجلب الأسرة التالية
+          <button type="button" onClick={skipToNext} disabled={saving} title={nextName ? `التالية: ${nextName}` : undefined} className="bg-navy text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2 disabled:opacity-60">
+            <SkipForward className="w-5 h-5" /> جلب الأسرة التالية
           </button>
         )}
       </div>

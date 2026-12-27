@@ -253,7 +253,7 @@ export default function FollowUp() {
 
   return (
     <div className="flex flex-col min-h-dvh pb-28 overflow-x-hidden">
-      <TabHeader title="مواعيدي" subtitle="اختر يومًا لعرض المواعيد والزيارات">
+      <TabHeader title="مواعيدي" subtitle="اختر يومًا لعرض مواعيدك وزياراتك">
         <AddButton label="موعد" onClick={() => navigate(addUrl(picked || todayIso), { state: { from: picked } })} />
       </TabHeader>
 
