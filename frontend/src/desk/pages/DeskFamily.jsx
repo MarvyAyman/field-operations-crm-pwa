@@ -12,8 +12,9 @@ import CallTable from '../components/CallTable.jsx';
 import FamilyMembersTable from '../components/FamilyMembersTable.jsx';
 import PlaceEditor from '../components/PlaceEditor.jsx';
 import { placeOf, savePlace } from '../placeEdit.js';
+import { areaRows } from '../areaOrder.js';
 
-const NAMES = ['areas', 'streets', 'buildings', 'families', 'people', 'lookup_values'];
+const NAMES = ['areas', 'streets', 'buildings', 'families', 'people', 'lookup_values', 'visits'];
 
 // One family: where it lives, its members (editable), and how the call ended
 export default function DeskFamily() {
@@ -24,6 +25,7 @@ export default function DeskFamily() {
   const { user, runSync } = useAuth();
   const { data, loading } = useTables(NAMES);
   const calls = useServerList(`/call-logs/?family=${familyId}`);
+  const updates = useServerList('/desk/last-updates/');
 
   const [editing, setEditing] = useState(null);       // the person opened in the full form (the «⋯» button of a row)
   const [editMode, setEditMode] = useState(false);    // the pencil beside the head's name: location + table become inputs
@@ -42,7 +44,9 @@ export default function DeskFamily() {
   const isHeadOf = (p) => data.lookup_values.find((l) => l.id === p.relation_id)?.label === 'رب الأسرة' || String(p.person_no).trim() === '1';
   const head = people.find(isHeadOf) || people[0] || null;
   // the families queued by the list the caller came from (area order + filter): «حفظ وجلب الأسرة التالية» goes to the next one
-  const queue = nav?.queue || [];
+  // opened from the search, the call log or today's summary (no list to follow): use the order of the family's own area, as if it was opened from the area list
+  const autoQueue = useMemo(() => (area ? areaRows(data, updates.rows, area.id).map((r) => r.f.id) : []), [data, updates.rows, area]);
+  const queue = nav?.queue || autoQueue;
   const nextId = queue[queue.indexOf(familyId) + 1];
   const nextFamily = queue.includes(familyId) ? data.families.find((f) => f.id === nextId) : null;
 
@@ -199,7 +203,7 @@ export default function DeskFamily() {
         />
       </section>
 
-      <CallPanel people={people} familyId={familyId} onSaved={calls.reload} onClose={() => navigate(backTo)} nextName={nextFamily?.family_name} onNext={nextFamily ? () => navigate(`/desk/family/${nextFamily.id}`, { state: nav, replace: true }) : null} />
+      <CallPanel people={people} familyId={familyId} onSaved={calls.reload} onClose={() => navigate(backTo)} nextName={nextFamily?.family_name} onNext={nextFamily ? () => navigate(`/desk/family/${nextFamily.id}`, { state: { ...nav, queue }, replace: true }) : null} />
 
       <section className="bg-white rounded-2xl shadow-sm overflow-hidden">
         <h2 className="p-4 text-xl font-extrabold text-navy">اتصالات سابقة بهذه الأسرة</h2>

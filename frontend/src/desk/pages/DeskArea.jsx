@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, Search } from 'lucide-react';
-import { useTables, searchKey, areaLabel, buildingLabel } from '../../data.js';
-import { familyUpdates } from '../updateInfo.js';
+import { useTables, searchKey, areaLabel } from '../../data.js';
+import { areaRows } from '../areaOrder.js';
 import { Loading, NotFound } from '../../components/ui.jsx';
 import { useServerList } from '../callApi.js';
 import { OUTCOMES, TONE, outcomeOf } from '../outcomes.js';
@@ -22,21 +22,7 @@ export default function DeskArea() {
 
   const area = data.areas.find((a) => a.id === areaId);
 
-  const rows = useMemo(() => {
-    const upd = familyUpdates(data.families, updates.rows, data.visits);
-    const last = new Map([...upd].map(([id, u]) => [id, u.last]));
-    const lastBy = new Map([...upd].map(([id, u]) => [id, u.by]));
-    const call = new Map(updates.rows.map((r) => [r.family_id, r]));
-    const streets = new Map(data.streets.filter((s) => s.area_id === areaId).map((s) => [s.id, s]));
-    const buildings = new Map(data.buildings.filter((b) => streets.has(b.street_id)).map((b) => [b.id, b]));
-    return data.families
-      .filter((f) => !f.moved && buildings.has(f.building_id))
-      .map((f) => {
-        const b = buildings.get(f.building_id);
-        return { f, last: last.get(f.id) || null, by: lastBy.get(f.id), call: call.get(f.id) || null, where: [streets.get(b.street_id)?.name, buildingLabel(b)].filter(Boolean).join(' › ') };
-      })
-      .sort((x, y) => (x.last ? 1 : 0) - (y.last ? 1 : 0) || String(x.last).localeCompare(String(y.last)) || x.f.family_name.localeCompare(y.f.family_name, 'ar'));
-  }, [data, updates.rows, areaId]);
+  const rows = useMemo(() => areaRows(data, updates.rows, areaId), [data, updates.rows, areaId]);
 
   if (loading) return <Loading />;
   if (!area || area.kind === 'other_church') return <NotFound back="/desk/families" />;
